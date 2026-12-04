@@ -949,6 +949,10 @@
                             class="p-1.5 rounded-lg bg-surface-variant text-sub hover:text-main text-xs shrink-0">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button id="btnHandoffAddSummary" type="button"
+                            class="hidden px-3.5 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-semibold shadow-sm hover:opacity-95 transition">
+                            📝 เพิ่มเข้าเรื่องย่อรายบท
+                        </button>
                         <button id="btnHandoffNewChapter" type="button"
                             class="px-3.5 py-1.5 rounded-xl bg-accent text-white text-xs font-semibold shadow-sm hover:opacity-95 transition">
                             ＋ สร้างตอนใหม่และวางข้อความ
@@ -1845,6 +1849,7 @@ document.addEventListener('DOMContentLoaded', function () {
         peachzSuiteMenuWrap: document.getElementById('peachzSuiteMenuWrap'),
         handoffReceiveBanner: document.getElementById('handoffReceiveBanner'),
         handoffSourceMeta: document.getElementById('handoffSourceMeta'),
+        btnHandoffAddSummary: document.getElementById('btnHandoffAddSummary'),
         btnHandoffNewChapter: document.getElementById('btnHandoffNewChapter'),
         btnHandoffReplaceCurrent: document.getElementById('btnHandoffReplaceCurrent'),
         btnHandoffDismiss: document.getElementById('btnHandoffDismiss'),
@@ -4969,10 +4974,16 @@ ${wrappedText}`
                 return;
             }
             pendingIncomingHandoff = data;
+            const isSummary = data.kind === 'chapter-summary';
             if (el.handoffSourceMeta) {
                 const len = String(data.content).trim().length.toLocaleString();
-                el.handoffSourceMeta.textContent = `จาก ${data.sourceApp || 'แอปแปล'} • "${data.title || 'ตอนใหม่'}" (${len} ตัวอักษร)`;
+                el.handoffSourceMeta.textContent = isSummary
+                    ? `📝 เรื่องย่อจาก ${data.sourceApp || 'น้องหมาช่วยแปล'} • "${data.title || 'สรุปตอน'}" (${len} ตัวอักษร)`
+                    : `จาก ${data.sourceApp || 'แอปแปล'} • "${data.title || 'ตอนใหม่'}" (${len} ตัวอักษร)`;
             }
+            if (el.btnHandoffAddSummary) el.btnHandoffAddSummary.classList.toggle('hidden', !isSummary);
+            if (el.btnHandoffNewChapter) el.btnHandoffNewChapter.classList.toggle('hidden', isSummary);
+            if (el.btnHandoffReplaceCurrent) el.btnHandoffReplaceCurrent.classList.toggle('hidden', isSummary);
             if (el.handoffReceiveBanner) el.handoffReceiveBanner.classList.remove('hidden');
         } catch (e) {}
     }
@@ -4987,6 +4998,34 @@ ${wrappedText}`
         } catch (e) {}
         if (el.handoffReceiveBanner) el.handoffReceiveBanner.classList.add('hidden');
         setSuiteTitleBadge(false);
+    }
+
+    function applyHandoffToSummary() {
+        if (!pendingIncomingHandoff || !pendingIncomingHandoff.content) return;
+        const incomingTitle = String(pendingIncomingHandoff.chapterTitle || pendingIncomingHandoff.title || '').trim();
+        const incomingContent = String(pendingIncomingHandoff.content || '').trim();
+        if (!incomingContent) return;
+
+        if (state.novels.length === 0) {
+            const firstNovel = normalizeNovelObject({ id: 'novel-' + Date.now(), novelTitle: incomingTitle || 'นิยายเรื่องแรก', chapters: [] }, 0);
+            state.novels.push(firstNovel);
+            state.activeNovelId = firstNovel.id;
+        }
+        const novel = getActiveNovel();
+        if (!novel) return;
+        if (!Array.isArray(novel.summaries)) novel.summaries = [];
+
+        const chapterLabel = String(pendingIncomingHandoff.chapterLabel || '').trim() || `บทที่ ${novel.summaries.length + 1}`;
+        novel.summaries.push({
+            id: 'sum-' + Date.now(),
+            chapterLabel,
+            chapterTitle: incomingTitle,
+            summary: incomingContent
+        });
+        refreshSummaryViews();
+        document.querySelector('[data-sidebar-tab="summaries"]')?.click();
+        dismissIncomingHandoff();
+        showToast(`📝 เพิ่ม "${chapterLabel}" เข้าเรื่องย่อรายบทแล้ว`);
     }
 
     function applyHandoffToChapter(mode) {
@@ -5994,6 +6033,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 }
             });
         }
+        if (el.btnHandoffAddSummary) el.btnHandoffAddSummary.addEventListener('click', applyHandoffToSummary);
         if (el.btnHandoffNewChapter) el.btnHandoffNewChapter.addEventListener('click', () => applyHandoffToChapter('new'));
         if (el.btnHandoffReplaceCurrent) el.btnHandoffReplaceCurrent.addEventListener('click', () => applyHandoffToChapter('replace'));
         if (el.btnHandoffDismiss) el.btnHandoffDismiss.addEventListener('click', dismissIncomingHandoff);
