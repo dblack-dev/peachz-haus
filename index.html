@@ -886,6 +886,21 @@
             <div class="no-print bg-surface border-b border-theme px-3 sm:px-5 py-1.5 shrink-0">
                 <div class="max-w-4xl mx-auto flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
                     <div class="flex items-center gap-1.5 shrink-0">
+                        <button id="btnFmtBold" type="button" onmousedown="event.preventDefault()" title="ตัวหนา (Ctrl+B)"
+                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-bold transition active:scale-95">B</button>
+                        <button id="btnFmtItalic" type="button" onmousedown="event.preventDefault()" title="ตัวเอียง (Ctrl+I)"
+                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs italic font-serif transition active:scale-95">I</button>
+                        <button id="btnFmtUnderline" type="button" onmousedown="event.preventDefault()" title="ขีดเส้นใต้ (Ctrl+U)"
+                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs underline transition active:scale-95">U</button>
+                        <button id="btnFmtCleanMaiYamok" type="button" title="เคลียร์ช่องว่างหน้าตัว ๆ (ให้เหลือช่องว่างแค่ด้านหลัง)"
+                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M10 12H3"/>
+                                <path d="m6 9-3 3 3 3"/>
+                                <path d="M14.5 7.5a2 2 0 1 1 2.8 1.8c-1.1.5-1.3 1.4-1.3 2.5 0 1.4 1.3 1.8 2.4 1.1.9-.6 1.6-.2 1.6.9 0 2.2-1.8 4.4-4 6.2"/>
+                            </svg>
+                            <span>ลบเว้นหน้า ๆ</span>
+                        </button>
                         <button type="button" data-insert-wrap="“|”" title="ใส่เครื่องหมายคำพูดโค้ง"
                             class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-sm font-sarabun font-bold transition active:scale-95">“ ”</button>
                         <button type="button" data-insert-text="…" title="แทรกจุดไข่ปลา (…)"
@@ -985,31 +1000,7 @@
 
                 <div id="editorWorkspaceCard" class="max-w-3xl mx-auto bg-editor rounded-3xl border border-theme shadow-sm min-h-full flex flex-col p-4 sm:p-7">
                     <input id="editorChapterTitleInput" type="text" placeholder="ตั้งชื่อตอนนิยาย..."
-                        class="w-full bg-transparent font-sarabun font-bold text-lg sm:text-2xl text-main placeholder:text-muted-custom focus:outline-none pb-2.5 mb-2.5 border-b border-theme">
-                    <div id="editorFormatBar" class="no-print flex flex-wrap items-center gap-1.5 pb-2.5 mb-2.5 border-b border-theme/60">
-                        <button id="btnFmtBold" type="button" onmousedown="event.preventDefault()" title="ตัวหนา (Ctrl+B)"
-                            class="px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs font-bold border border-theme transition">
-                            B
-                        </button>
-                        <button id="btnFmtItalic" type="button" onmousedown="event.preventDefault()" title="ตัวเอียง (Ctrl+I)"
-                            class="px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs italic font-serif border border-theme transition">
-                            I
-                        </button>
-                        <button id="btnFmtUnderline" type="button" onmousedown="event.preventDefault()" title="ขีดเส้นใต้ (Ctrl+U)"
-                            class="px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs underline border border-theme transition">
-                            U
-                        </button>
-                        <span class="h-4 w-px bg-border-theme mx-0.5"></span>
-                        <button id="btnFmtCleanMaiYamok" type="button" title="เคลียร์ช่องว่างหน้าตัว ๆ (ให้เหลือช่องว่างแค่ด้านหลัง)"
-                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs font-medium border border-theme transition">
-                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M10 12H3"/>
-                                <path d="m6 9-3 3 3 3"/>
-                                <path d="M14.5 7.5a2 2 0 1 1 2.8 1.8c-1.1.5-1.3 1.4-1.3 2.5 0 1.4 1.3 1.8 2.4 1.1.9-.6 1.6-.2 1.6.9 0 2.2-1.8 4.4-4 6.2"/>
-                            </svg>
-                            <span>เคลียร์ช่องว่างหน้า ๆ</span>
-                        </button>
-                    </div>
+                        class="w-full bg-transparent font-sarabun font-bold text-lg sm:text-2xl text-main placeholder:text-muted-custom focus:outline-none pb-2.5 mb-3 border-b border-theme">
                     <div id="radarHighlightBar" class="hidden mb-2.5 px-3 py-2 rounded-2xl bg-amber-500/12 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="font-bold text-amber-800 dark:text-amber-300 truncate" id="radarHighlightLabel">🔍 กำลังไฮไลต์</span>
