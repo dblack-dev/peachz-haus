@@ -109,29 +109,29 @@
         }
 
         [data-theme="dark"] {
-            --bg-app: #0E1016;
-            --bg-surface: #161923;
-            --bg-surface-variant: #222635;
-            --bg-editor: #12151E;
-            --text-primary: #ECEFF6;
-            --text-secondary: #A1AABF;
-            --text-muted: #768097;
-            --border-color: #2A2F42;
-            --accent: #818CF8;
-            --accent-hover: #6366F1;
-            --accent-soft: rgba(129, 140, 248, 0.18);
-            --accent-text: #A5B4FC;
-            --tonal-bg: rgba(129, 140, 248, 0.20);
-            --tonal-text: #C7D2FE;
-            --raw-bg: rgba(52, 211, 153, 0.16);
-            --raw-text: #6EE7B7;
-            --raw-border: rgba(52, 211, 153, 0.35);
-            --danger: #F87171;
-            --danger-soft: rgba(248, 113, 113, 0.14);
-            --danger-border: rgba(248, 113, 113, 0.35);
+            --bg-app: #09070D;
+            --bg-surface: #130E1D;
+            --bg-surface-variant: #1E1630;
+            --bg-editor: #0E0A16;
+            --text-primary: #F5F0FF;
+            --text-secondary: #C4B5FD;
+            --text-muted: #8B7AA8;
+            --border-color: #2E2147;
+            --accent: #F97316;
+            --accent-hover: #EA580C;
+            --accent-soft: rgba(249, 115, 22, 0.18);
+            --accent-text: #FB923C;
+            --tonal-bg: rgba(168, 85, 247, 0.22);
+            --tonal-text: #D8B4FE;
+            --raw-bg: rgba(249, 115, 22, 0.16);
+            --raw-text: #FDBA74;
+            --raw-border: rgba(249, 115, 22, 0.38);
+            --danger: #FB7185;
+            --danger-soft: rgba(251, 113, 133, 0.15);
+            --danger-border: rgba(251, 113, 133, 0.35);
             --paper-bg: #FAFAFA;
             --paper-text: #18181B;
-            --paper-shadow: 0 14px 38px -6px rgba(0, 0, 0, 0.65);
+            --paper-shadow: 0 14px 38px -6px rgba(0, 0, 0, 0.72);
         }
 
         /* =====================================================================
@@ -966,7 +966,26 @@
 
                 <div id="editorWorkspaceCard" class="max-w-3xl mx-auto bg-editor rounded-3xl border border-theme shadow-sm min-h-full flex flex-col p-4 sm:p-7">
                     <input id="editorChapterTitleInput" type="text" placeholder="ตั้งชื่อตอนนิยาย..."
-                        class="w-full bg-transparent font-sarabun font-bold text-lg sm:text-2xl text-main placeholder:text-muted-custom focus:outline-none pb-2.5 mb-3 border-b border-theme">
+                        class="w-full bg-transparent font-sarabun font-bold text-lg sm:text-2xl text-main placeholder:text-muted-custom focus:outline-none pb-2.5 mb-2.5 border-b border-theme">
+                    <div id="editorFormatBar" class="no-print flex flex-wrap items-center gap-1.5 pb-2.5 mb-2.5 border-b border-theme/60">
+                        <button id="btnFmtBold" type="button" title="ตัวหนา (Ctrl+B)"
+                            class="px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs font-bold border border-theme transition">
+                            B
+                        </button>
+                        <button id="btnFmtItalic" type="button" title="ตัวเอียง (Ctrl+I)"
+                            class="px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs italic font-serif border border-theme transition">
+                            I
+                        </button>
+                        <button id="btnFmtUnderline" type="button" title="ขีดเส้นใต้ (Ctrl+U)"
+                            class="px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs underline border border-theme transition">
+                            U
+                        </button>
+                        <span class="h-4 w-px bg-border-theme mx-0.5"></span>
+                        <button id="btnFmtCleanMaiYamok" type="button" title="เคลียร์ช่องว่างหน้าตัว ๆ (ให้เหลือช่องว่างแค่ด้านหลัง)"
+                            class="px-2.5 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-xs font-medium border border-theme transition">
+                            🧹 เคลียร์ช่องว่างหน้า ๆ
+                        </button>
+                    </div>
                     <div id="radarHighlightBar" class="hidden mb-2.5 px-3 py-2 rounded-2xl bg-amber-500/12 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="font-bold text-amber-800 dark:text-amber-300 truncate" id="radarHighlightLabel">🔍 กำลังไฮไลต์</span>
@@ -6078,6 +6097,83 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 new ResizeObserver(() => syncRadarBackdropMetrics()).observe(el.novelEditor);
             }
             window.addEventListener('resize', syncRadarBackdropMetrics);
+
+            const wrapEditorSelection = (prefix, suffix, placeholder) => {
+                if (!getActiveChapter()) { showToast('ยังไม่มีนิยาย'); return; }
+                const ta = el.novelEditor;
+                const val = ta.value;
+                const start = ta.selectionStart ?? 0;
+                const end = ta.selectionEnd ?? 0;
+                pushUndoSnapshot(val);
+
+                const selected = val.slice(start, end);
+                let nextVal = val;
+                let nextStart = start;
+                let nextEnd = end;
+
+                if (selected) {
+                    if (selected.startsWith(prefix) && selected.endsWith(suffix) && selected.length >= prefix.length + suffix.length) {
+                        const unwrapped = selected.slice(prefix.length, selected.length - suffix.length);
+                        nextVal = val.slice(0, start) + unwrapped + val.slice(end);
+                        nextStart = start;
+                        nextEnd = start + unwrapped.length;
+                    } else {
+                        nextVal = val.slice(0, start) + prefix + selected + suffix + val.slice(end);
+                        nextStart = start + prefix.length;
+                        nextEnd = nextStart + selected.length;
+                    }
+                } else {
+                    nextVal = val.slice(0, start) + prefix + placeholder + suffix + val.slice(end);
+                    nextStart = start + prefix.length;
+                    nextEnd = nextStart + placeholder.length;
+                }
+
+                ta.value = nextVal;
+                lastSnapshot = nextVal;
+                syncEditorToState(false);
+                ta.focus();
+                ta.setSelectionRange(nextStart, nextEnd);
+            };
+
+            const cleanSpacesBeforeMaiYamok = () => {
+                if (!getActiveChapter()) { showToast('ยังไม่มีนิยาย'); return; }
+                const raw = el.novelEditor.value;
+                if (!raw.trim()) { showToast('ยังไม่มีเนื้อหา'); return; }
+                const cleaned = raw.replace(/[ \t\u00A0]+ๆ/g, 'ๆ');
+                if (cleaned === raw) {
+                    showToast('ไม่พบช่องว่างหน้าตัว "ๆ"');
+                    return;
+                }
+                pushUndoSnapshot(raw);
+                el.novelEditor.value = cleaned;
+                lastSnapshot = cleaned;
+                syncEditorToState(false);
+                showToast('เคลียร์ช่องว่างหน้าตัว "ๆ" เรียบร้อย');
+            };
+
+            const btnFmtBold = document.getElementById('btnFmtBold');
+            const btnFmtItalic = document.getElementById('btnFmtItalic');
+            const btnFmtUnderline = document.getElementById('btnFmtUnderline');
+            const btnFmtCleanMaiYamok = document.getElementById('btnFmtCleanMaiYamok');
+            if (btnFmtBold) btnFmtBold.addEventListener('click', () => wrapEditorSelection('**', '**', 'ข้อความตัวหนา'));
+            if (btnFmtItalic) btnFmtItalic.addEventListener('click', () => wrapEditorSelection('*', '*', 'ข้อความตัวเอียง'));
+            if (btnFmtUnderline) btnFmtUnderline.addEventListener('click', () => wrapEditorSelection('<u>', '</u>', 'ข้อความขีดเส้นใต้'));
+            if (btnFmtCleanMaiYamok) btnFmtCleanMaiYamok.addEventListener('click', cleanSpacesBeforeMaiYamok);
+
+            el.novelEditor.addEventListener('keydown', (e) => {
+                if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+                const key = e.key.toLowerCase();
+                if (key === 'b') {
+                    e.preventDefault();
+                    wrapEditorSelection('**', '**', 'ข้อความตัวหนา');
+                } else if (key === 'i') {
+                    e.preventDefault();
+                    wrapEditorSelection('*', '*', 'ข้อความตัวเอียง');
+                } else if (key === 'u') {
+                    e.preventDefault();
+                    wrapEditorSelection('<u>', '</u>', 'ข้อความขีดเส้นใต้');
+                }
+            });
         }
         if (el.radarPunctuationList) {
             el.radarPunctuationList.addEventListener('click', (e) => {
