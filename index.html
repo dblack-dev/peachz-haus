@@ -5355,23 +5355,30 @@ ${wrappedText}`
 
     const REPLACE_HISTORY_KEY = 'peachz_replace_history';
     function getReplaceHistory() {
+        let localHist = {};
         try {
             const raw = localStorage.getItem(REPLACE_HISTORY_KEY);
-            return raw ? JSON.parse(raw) : {};
+            localHist = raw ? JSON.parse(raw) : {};
         } catch (_) {
-            return {};
+            localHist = {};
         }
+        const stateHist = (state && typeof state.replaceHistory === 'object' && state.replaceHistory) ? state.replaceHistory : {};
+        return { ...localHist, ...stateHist };
     }
     function saveReplaceHistory(kw, rep) {
         if (!kw) return;
+        const merged = getReplaceHistory();
+        merged[kw] = rep;
+        const keys = Object.keys(merged);
+        if (keys.length > 200) {
+            delete merged[keys[0]];
+        }
+        if (state) {
+            state.replaceHistory = merged;
+            if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+        }
         try {
-            const hist = getReplaceHistory();
-            hist[kw] = rep;
-            const keys = Object.keys(hist);
-            if (keys.length > 200) {
-                delete hist[keys[0]];
-            }
-            localStorage.setItem(REPLACE_HISTORY_KEY, JSON.stringify(hist));
+            localStorage.setItem(REPLACE_HISTORY_KEY, JSON.stringify(merged));
         } catch (_) {}
     }
 
