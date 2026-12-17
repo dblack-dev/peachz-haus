@@ -371,6 +371,18 @@
         body.focus-mode .quick-strip-inner {
             max-width: min(1100px, 100%) !important;
         }
+        body.focus-mode.focus-ref-open #editorCanvasRow {
+            max-width: min(1440px, 100%) !important;
+        }
+        body.focus-mode.focus-ref-open #editorWorkspaceCard {
+            max-width: none !important;
+        }
+        #btnToggleFocusRef {
+            display: none;
+        }
+        body.focus-mode #btnToggleFocusRef {
+            display: inline-flex;
+        }
         #editorHighlightBackdrop {
             position: absolute;
             top: 0;
@@ -966,6 +978,11 @@
                             <span id="focusModeBtnLabel">ขยายจอ</span>
                         </button>
 
+                        <button id="btnToggleFocusRef" type="button" onmousedown="event.preventDefault()" title="เปิด/ปิดช่องข้อมูลเทียบด้านข้าง (Focus Mode)"
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 items-center gap-1">
+                            <span>📋 ช่องเทียบ</span>
+                        </button>
+
                         <div class="flex items-center bg-surface-variant rounded-lg p-0.5">
                             <button id="btnFontDec" type="button" title="ลดขนาดตัวอักษร" class="px-1.5 py-0.5 rounded-md hover:bg-surface text-[11px] font-semibold">ก-</button>
                             <span id="fontSizeBadge" class="px-1 text-[11px] font-medium text-sub">18</span>
@@ -1024,7 +1041,8 @@
                     </div>
                 </div>
 
-                <div id="editorWorkspaceCard" class="max-w-3xl mx-auto bg-editor rounded-3xl border border-theme shadow-sm min-h-full flex flex-col p-4 sm:p-7">
+                <div id="editorCanvasRow" class="mx-auto min-h-full flex flex-col lg:flex-row gap-4 items-stretch justify-center">
+                <div id="editorWorkspaceCard" class="w-full max-w-3xl mx-auto lg:flex-1 min-w-0 bg-editor rounded-3xl border border-theme shadow-sm min-h-full flex flex-col p-4 sm:p-7">
                     <input id="editorChapterTitleInput" type="text" placeholder="ตั้งชื่อตอนนิยาย..."
                         class="w-full bg-transparent font-sarabun font-bold text-lg sm:text-2xl text-main placeholder:text-muted-custom focus:outline-none pb-2.5 mb-3 border-b border-theme">
                     <div id="radarHighlightBar" class="hidden mb-2.5 px-3 py-2 rounded-2xl bg-amber-500/12 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1053,6 +1071,38 @@
                             class="hidden w-full flex-1 bg-transparent font-sarabun text-main placeholder:text-muted-custom focus:outline-none resize-none min-h-[45vh]"
                             style="font-size: 18px; line-height: 1.8;"></textarea>
                     </div>
+                </div>
+
+                <!-- FOCUS MODE SIDE REFERENCE PANEL -->
+                <aside id="focusRefPanel" class="no-print hidden w-full lg:w-[440px] xl:w-[480px] shrink-0 bg-surface rounded-3xl border border-theme shadow-sm flex flex-col p-4 lg:sticky lg:top-0 lg:self-start lg:max-h-[calc(100vh-210px)]">
+                    <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-theme">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-sm font-bold text-main truncate">📋 ช่องข้อมูลเทียบ</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button id="btnFocusRefPaste" type="button" title="วางข้อความจากคลิปบอร์ด"
+                                class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition">
+                                วาง
+                            </button>
+                            <button id="btnFocusRefCopy" type="button" title="คัดลอกข้อความในช่องนี้"
+                                class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition">
+                                คัดลอก
+                            </button>
+                            <button id="btnFocusRefClear" type="button" title="ล้างข้อความในช่องนี้"
+                                class="px-2 py-1 rounded-lg bg-rose-500/12 text-rose-500 hover:bg-rose-500/20 text-[11px] font-semibold transition">
+                                ล้าง
+                            </button>
+                            <button id="btnFocusRefClose" type="button" title="ปิดช่องเทียบ"
+                                class="p-1 rounded-lg bg-surface-variant text-sub hover:text-main text-xs transition">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                    <textarea id="focusRefTextarea"
+                        placeholder="วางต้นฉบับ, ข้อมูลตัวละคร, โครงเรื่อง หรือโน้ตที่ต้องการดูเทียบระหว่างเขียน..."
+                        spellcheck="false"
+                        class="w-full flex-1 min-h-[260px] lg:min-h-[52vh] bg-surface-variant/45 rounded-2xl border border-theme p-3 font-sarabun text-sm text-main placeholder:text-muted-custom leading-relaxed focus:outline-none focus:border-accent resize-y"></textarea>
+                </aside>
                 </div>
             </div>
 
@@ -6380,12 +6430,37 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
 
         const btnToggleFocusMode = document.getElementById('btnToggleFocusMode');
         const focusModeBtnLabel = document.getElementById('focusModeBtnLabel');
+        const btnToggleFocusRef = document.getElementById('btnToggleFocusRef');
+        const focusRefPanel = document.getElementById('focusRefPanel');
+        const focusRefTextarea = document.getElementById('focusRefTextarea');
+        const btnFocusRefPaste = document.getElementById('btnFocusRefPaste');
+        const btnFocusRefCopy = document.getElementById('btnFocusRefCopy');
+        const btnFocusRefClear = document.getElementById('btnFocusRefClear');
+        const btnFocusRefClose = document.getElementById('btnFocusRefClose');
+
+        const applyFocusRefUI = (open) => {
+            const isFocus = document.body.classList.contains('focus-mode');
+            const show = !!(isFocus && open);
+            document.body.classList.toggle('focus-ref-open', show);
+            if (focusRefPanel) focusRefPanel.classList.toggle('hidden', !show);
+            if (btnToggleFocusRef) btnToggleFocusRef.classList.toggle('fmt-btn-active', show);
+        };
+
         const applyFocusModeUI = (enabled) => {
             document.body.classList.toggle('focus-mode', !!enabled);
             if (btnToggleFocusMode) btnToggleFocusMode.classList.toggle('fmt-btn-active', !!enabled);
             if (focusModeBtnLabel) focusModeBtnLabel.textContent = enabled ? 'ย่อกลับ' : 'ขยายจอ';
+            let refPref = false;
+            try { refPref = localStorage.getItem('peachz_focus_ref_open') === '1'; } catch (_) {}
+            applyFocusRefUI(enabled && refPref);
         };
         try {
+            if (focusRefTextarea) {
+                focusRefTextarea.value = localStorage.getItem('peachz_focus_ref_note') || '';
+                focusRefTextarea.addEventListener('input', () => {
+                    try { localStorage.setItem('peachz_focus_ref_note', focusRefTextarea.value); } catch (_) {}
+                });
+            }
             applyFocusModeUI(localStorage.getItem('peachz_focus_mode') === '1');
         } catch (_) {}
         if (btnToggleFocusMode) {
@@ -6394,6 +6469,55 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 applyFocusModeUI(next);
                 try { localStorage.setItem('peachz_focus_mode', next ? '1' : '0'); } catch (_) {}
                 showToast(next ? 'เปิดโหมดขยายโซนพิมพ์ (Focus Mode)' : 'กลับสู่หน้าจอปกติ');
+            });
+        }
+        if (btnToggleFocusRef) {
+            btnToggleFocusRef.addEventListener('click', () => {
+                const next = !document.body.classList.contains('focus-ref-open');
+                applyFocusRefUI(next);
+                try { localStorage.setItem('peachz_focus_ref_open', next ? '1' : '0'); } catch (_) {}
+            });
+        }
+        if (btnFocusRefClose) {
+            btnFocusRefClose.addEventListener('click', () => {
+                applyFocusRefUI(false);
+                try { localStorage.setItem('peachz_focus_ref_open', '0'); } catch (_) {}
+            });
+        }
+        if (btnFocusRefPaste && focusRefTextarea) {
+            btnFocusRefPaste.addEventListener('click', async () => {
+                try {
+                    const txt = await navigator.clipboard.readText();
+                    if (!txt) { showToast('ไม่มีข้อความในคลิปบอร์ด'); return; }
+                    focusRefTextarea.value = txt;
+                    try { localStorage.setItem('peachz_focus_ref_note', txt); } catch (_) {}
+                    showToast('วางข้อความลงช่องเทียบแล้ว');
+                } catch (_) {
+                    focusRefTextarea.focus();
+                    showToast('กรุณากด Ctrl+V เพื่อวางข้อความในช่องนี้');
+                }
+            });
+        }
+        if (btnFocusRefCopy && focusRefTextarea) {
+            btnFocusRefCopy.addEventListener('click', async () => {
+                const txt = focusRefTextarea.value;
+                if (!txt.trim()) { showToast('ยังไม่มีข้อความให้คัดลอก'); return; }
+                try {
+                    await navigator.clipboard.writeText(txt);
+                    showToast('คัดลอกข้อความจากช่องเทียบแล้ว');
+                } catch (_) {
+                    focusRefTextarea.select();
+                    document.execCommand('copy');
+                    showToast('คัดลอกข้อความจากช่องเทียบแล้ว');
+                }
+            });
+        }
+        if (btnFocusRefClear && focusRefTextarea) {
+            btnFocusRefClear.addEventListener('click', () => {
+                if (!focusRefTextarea.value) return;
+                focusRefTextarea.value = '';
+                try { localStorage.removeItem('peachz_focus_ref_note'); } catch (_) {}
+                showToast('ล้างข้อความในช่องเทียบแล้ว');
             });
         }
 
