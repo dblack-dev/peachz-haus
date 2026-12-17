@@ -371,42 +371,46 @@
         body.focus-mode .quick-strip-inner {
             max-width: min(1100px, 100%) !important;
         }
+        :root {
+            --focus-ref-width: 420px;
+        }
+        @media (min-width: 768px) {
+            body.focus-mode.focus-ref-open {
+                padding-right: var(--focus-ref-width, 420px);
+            }
+        }
         #focusRefPanel {
             position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            height: 100vh;
+            height: 100dvh;
+            width: min(var(--focus-ref-width, 420px), 100vw);
             z-index: 65;
-            min-width: 280px;
-            min-height: 240px;
-            max-width: calc(100vw - 16px);
-            max-height: calc(100vh - 16px);
-            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+            border-left: 1px solid var(--border-theme);
+            box-shadow: -8px 0 32px rgba(0, 0, 0, 0.22);
         }
-        #focusRefDragHandle {
-            cursor: grab;
-            user-select: none;
-            touch-action: none;
-        }
-        #focusRefDragHandle:active {
-            cursor: grabbing;
-        }
-        .focus-ref-resize {
+        #focusRefResizeHandle {
             position: absolute;
-            z-index: 5;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 8px;
+            cursor: ew-resize;
+            z-index: 10;
             touch-action: none;
         }
-        .focus-ref-resize-w {
-            left: 0; top: 14px; bottom: 14px; width: 8px; cursor: ew-resize;
-        }
-        .focus-ref-resize-e {
-            right: 0; top: 14px; bottom: 14px; width: 8px; cursor: ew-resize;
-        }
-        .focus-ref-resize-s {
-            left: 14px; right: 14px; bottom: 0; height: 8px; cursor: ns-resize;
-        }
-        .focus-ref-resize-se {
-            right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize;
-        }
-        .focus-ref-resize-sw {
-            left: 0; bottom: 0; width: 18px; height: 18px; cursor: nesw-resize;
+        #focusRefResizeHandle:hover::after,
+        #focusRefResizeHandle.resizing::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: var(--accent);
+            opacity: 0.85;
         }
         #btnToggleFocusRef {
             display: none;
@@ -1109,11 +1113,11 @@
                     </div>
                 </div>
 
-                <!-- FOCUS MODE FLOATING REFERENCE PANEL (DRAGGABLE & RESIZABLE) -->
-                <aside id="focusRefPanel" class="no-print hidden bg-surface rounded-3xl border border-theme flex flex-col p-3.5">
-                    <div id="focusRefDragHandle" title="ลากเพื่อย้ายตำแหน่งช่องข้อมูลเทียบ" class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-theme">
+                <!-- FOCUS MODE DOCKED RIGHT SIDE PANEL (RESIZABLE) -->
+                <aside id="focusRefPanel" class="no-print hidden bg-surface flex flex-col p-3.5">
+                    <div id="focusRefResizeHandle" title="ลากขอบซ้ายเพื่อยืด-หดความกว้างช่องเทียบ"></div>
+                    <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-theme">
                         <div class="flex items-center gap-1.5 min-w-0">
-                            <span class="text-muted-custom text-xs select-none" aria-hidden="true">⠿</span>
                             <span class="text-sm font-bold text-main truncate">📋 ช่องข้อมูลเทียบ</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
@@ -1129,7 +1133,7 @@
                                 class="px-2 py-1 rounded-lg bg-rose-500/12 text-rose-500 hover:bg-rose-500/20 text-[11px] font-semibold transition">
                                 ล้าง
                             </button>
-                            <button id="btnFocusRefReset" type="button" title="รีเซ็ตตำแหน่งและขนาดกลับค่าเริ่มต้น"
+                            <button id="btnFocusRefReset" type="button" title="รีเซ็ตความกว้างกลับค่าเริ่มต้น"
                                 class="p-1 rounded-lg bg-surface-variant text-sub hover:text-main text-xs transition">
                                 ↺
                             </button>
@@ -1143,11 +1147,6 @@
                         placeholder="วางต้นฉบับ, ข้อมูลตัวละคร, โครงเรื่อง หรือโน้ตที่ต้องการดูเทียบระหว่างเขียน..."
                         spellcheck="false"
                         class="w-full flex-1 min-h-0 bg-editor rounded-2xl border border-theme p-3 font-sarabun text-sm text-main placeholder:text-muted-custom leading-relaxed focus:outline-none focus:border-accent resize-none"></textarea>
-                    <div class="focus-ref-resize focus-ref-resize-w" data-resize="w" title="ลากเพื่อปรับความกว้าง"></div>
-                    <div class="focus-ref-resize focus-ref-resize-e" data-resize="e" title="ลากเพื่อปรับความกว้าง"></div>
-                    <div class="focus-ref-resize focus-ref-resize-s" data-resize="s" title="ลากเพื่อปรับความสูง"></div>
-                    <div class="focus-ref-resize focus-ref-resize-sw" data-resize="sw" title="ลากเพื่อปรับขนาด"></div>
-                    <div class="focus-ref-resize focus-ref-resize-se flex items-end justify-end pr-1.5 pb-1 text-[10px] text-muted-custom select-none" data-resize="se" title="ลากเพื่อปรับขนาด">◢</div>
                 </aside>
                 </div>
             </div>
@@ -6631,7 +6630,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         const focusModeBtnLabel = document.getElementById('focusModeBtnLabel');
         const btnToggleFocusRef = document.getElementById('btnToggleFocusRef');
         const focusRefPanel = document.getElementById('focusRefPanel');
-        const focusRefDragHandle = document.getElementById('focusRefDragHandle');
+        const focusRefResizeHandle = document.getElementById('focusRefResizeHandle');
         const focusRefTextarea = document.getElementById('focusRefTextarea');
         const btnFocusRefPaste = document.getElementById('btnFocusRefPaste');
         const btnFocusRefCopy = document.getElementById('btnFocusRefCopy');
@@ -6639,48 +6638,28 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         const btnFocusRefReset = document.getElementById('btnFocusRefReset');
         const btnFocusRefClose = document.getElementById('btnFocusRefClose');
 
-        const FOCUS_REF_RECT_KEY = 'peachz_focus_ref_rect';
-        const getDefaultFocusRefRect = () => {
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const width = Math.min(440, Math.max(280, vw - 24));
-            const height = Math.min(Math.max(320, Math.round(vh * 0.64)), Math.max(240, vh - 160));
-            const left = Math.max(12, vw - width - 20);
-            const top = Math.max(12, Math.min(130, vh - height - 20));
-            return { left, top, width, height };
+        const FOCUS_REF_WIDTH_KEY = 'peachz_focus_ref_width';
+        const DEFAULT_FOCUS_REF_WIDTH = 420;
+        const clampFocusRefWidth = (w) => {
+            const maxW = Math.max(280, Math.min(760, window.innerWidth - 340));
+            return Math.min(Math.max(280, Math.round(w || DEFAULT_FOCUS_REF_WIDTH)), maxW);
         };
-        const clampFocusRefRect = (rect) => {
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const width = Math.min(Math.max(280, rect.width || 440), Math.max(280, vw - 16));
-            const height = Math.min(Math.max(240, rect.height || 420), Math.max(240, vh - 16));
-            const left = Math.min(Math.max(8, rect.left ?? (vw - width - 20)), Math.max(8, vw - width - 8));
-            const top = Math.min(Math.max(8, rect.top ?? 130), Math.max(8, vh - height - 8));
-            return { left, top, width, height };
-        };
-        const applyFocusRefRect = (rect, save = false) => {
-            if (!focusRefPanel) return;
-            const r = clampFocusRefRect(rect);
-            focusRefPanel.style.left = `${r.left}px`;
-            focusRefPanel.style.top = `${r.top}px`;
-            focusRefPanel.style.width = `${r.width}px`;
-            focusRefPanel.style.height = `${r.height}px`;
+        const applyFocusRefWidth = (w, save = false) => {
+            const clamped = clampFocusRefWidth(w);
+            document.documentElement.style.setProperty('--focus-ref-width', `${clamped}px`);
             if (save) {
-                try { localStorage.setItem(FOCUS_REF_RECT_KEY, JSON.stringify(r)); } catch (_) {}
+                try { localStorage.setItem(FOCUS_REF_WIDTH_KEY, String(clamped)); } catch (_) {}
             }
         };
-        const loadFocusRefRect = () => {
+        const loadFocusRefWidth = () => {
             try {
-                const raw = localStorage.getItem(FOCUS_REF_RECT_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && typeof parsed.width === 'number') {
-                        applyFocusRefRect(parsed, false);
-                        return;
-                    }
+                const raw = parseInt(localStorage.getItem(FOCUS_REF_WIDTH_KEY), 10);
+                if (!Number.isNaN(raw) && raw > 0) {
+                    applyFocusRefWidth(raw, false);
+                    return;
                 }
             } catch (_) {}
-            applyFocusRefRect(getDefaultFocusRefRect(), false);
+            applyFocusRefWidth(DEFAULT_FOCUS_REF_WIDTH, false);
         };
 
         const applyFocusRefUI = (open) => {
@@ -6689,114 +6668,43 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             document.body.classList.toggle('focus-ref-open', show);
             if (focusRefPanel) {
                 focusRefPanel.classList.toggle('hidden', !show);
-                if (show) loadFocusRefRect();
+                if (show) loadFocusRefWidth();
             }
             if (btnToggleFocusRef) btnToggleFocusRef.classList.toggle('fmt-btn-active', show);
         };
 
-        if (focusRefPanel && focusRefDragHandle) {
-            focusRefDragHandle.addEventListener('pointerdown', (e) => {
-                if (e.target.closest('button')) return;
+        if (focusRefPanel && focusRefResizeHandle) {
+            focusRefResizeHandle.addEventListener('pointerdown', (e) => {
                 e.preventDefault();
-                const rect = focusRefPanel.getBoundingClientRect();
+                focusRefResizeHandle.classList.add('resizing');
                 const startX = e.clientX;
-                const startY = e.clientY;
-                const origLeft = rect.left;
-                const origTop = rect.top;
-                const origW = rect.width;
-                const origH = rect.height;
+                const origW = focusRefPanel.getBoundingClientRect().width;
                 const onMove = (ev) => {
-                    applyFocusRefRect({
-                        left: origLeft + (ev.clientX - startX),
-                        top: origTop + (ev.clientY - startY),
-                        width: origW,
-                        height: origH
-                    }, false);
+                    const nextW = origW + (startX - ev.clientX);
+                    applyFocusRefWidth(nextW, false);
                 };
                 const onUp = () => {
+                    focusRefResizeHandle.classList.remove('resizing');
                     window.removeEventListener('pointermove', onMove);
                     window.removeEventListener('pointerup', onUp);
-                    const finalRect = focusRefPanel.getBoundingClientRect();
-                    applyFocusRefRect({
-                        left: finalRect.left,
-                        top: finalRect.top,
-                        width: finalRect.width,
-                        height: finalRect.height
-                    }, true);
+                    applyFocusRefWidth(focusRefPanel.getBoundingClientRect().width, true);
                 };
                 window.addEventListener('pointermove', onMove);
                 window.addEventListener('pointerup', onUp);
             });
 
-            focusRefPanel.querySelectorAll('.focus-ref-resize').forEach((handle) => {
-                handle.addEventListener('pointerdown', (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const dir = handle.dataset.resize || 'se';
-                    const rect = focusRefPanel.getBoundingClientRect();
-                    const startX = e.clientX;
-                    const startY = e.clientY;
-                    const origLeft = rect.left;
-                    const origTop = rect.top;
-                    const origW = rect.width;
-                    const origH = rect.height;
-                    const minW = 280;
-                    const minH = 240;
-                    const onMove = (ev) => {
-                        const dx = ev.clientX - startX;
-                        const dy = ev.clientY - startY;
-                        let left = origLeft;
-                        let top = origTop;
-                        let width = origW;
-                        let height = origH;
-                        if (dir.includes('e')) {
-                            width = Math.max(minW, origW + dx);
-                        }
-                        if (dir.includes('w')) {
-                            const maxLeft = origLeft + origW - minW;
-                            const nextLeft = Math.min(maxLeft, Math.max(8, origLeft + dx));
-                            width = origW + (origLeft - nextLeft);
-                            left = nextLeft;
-                        }
-                        if (dir.includes('s')) {
-                            height = Math.max(minH, origH + dy);
-                        }
-                        applyFocusRefRect({ left, top, width, height }, false);
-                    };
-                    const onUp = () => {
-                        window.removeEventListener('pointermove', onMove);
-                        window.removeEventListener('pointerup', onUp);
-                        const finalRect = focusRefPanel.getBoundingClientRect();
-                        applyFocusRefRect({
-                            left: finalRect.left,
-                            top: finalRect.top,
-                            width: finalRect.width,
-                            height: finalRect.height
-                        }, true);
-                    };
-                    window.addEventListener('pointermove', onMove);
-                    window.addEventListener('pointerup', onUp);
-                });
-            });
-
             window.addEventListener('resize', () => {
                 if (!focusRefPanel.classList.contains('hidden')) {
-                    const rect = focusRefPanel.getBoundingClientRect();
-                    applyFocusRefRect({
-                        left: rect.left,
-                        top: rect.top,
-                        width: rect.width,
-                        height: rect.height
-                    }, false);
+                    applyFocusRefWidth(focusRefPanel.getBoundingClientRect().width, false);
                 }
             });
         }
 
         if (btnFocusRefReset) {
             btnFocusRefReset.addEventListener('click', () => {
-                try { localStorage.removeItem(FOCUS_REF_RECT_KEY); } catch (_) {}
-                applyFocusRefRect(getDefaultFocusRefRect(), true);
-                showToast('รีเซ็ตตำแหน่งและขนาดช่องเทียบแล้ว');
+                try { localStorage.removeItem(FOCUS_REF_WIDTH_KEY); } catch (_) {}
+                applyFocusRefWidth(DEFAULT_FOCUS_REF_WIDTH, true);
+                showToast('รีเซ็ตความกว้างช่องเทียบแล้ว');
             });
         }
 
