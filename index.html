@@ -972,6 +972,11 @@
                             <span>🔎 ค้นหา/แทนที่</span>
                         </button>
 
+                        <button id="btnScanReplaceHistory" type="button" onmousedown="event.preventDefault()" title="สแกนหาคำที่เคยแทนที่ไว้ในตอนนี้ และแทนที่อัตโนมัติในคลิกเดียว"
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
+                            <span>⚡ สแกนคำเคยแทน</span>
+                        </button>
+
                         <button id="btnToggleFocusMode" type="button" onmousedown="event.preventDefault()" title="ขยายโซนพิมพ์เต็มจอ (Focus Mode)"
                             class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
@@ -1544,6 +1549,29 @@
                     <div class="text-xs text-sub mt-0.5">ลบ **, หัวข้อ ###, ตัวเลขอ้างอิง [1] ¹² และแหล่งอ้างอิงท้ายข้อความ</div>
                 </div>
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================================
+     MODAL 3C: REPLACE HISTORY SCANNER (1-CLICK AUTO-REPLACE)
+     ========================================================================= -->
+<div id="replaceHistoryModalBackdrop" class="no-print modal-backdrop-all fixed inset-0 bg-black/55 backdrop-blur-[1px] z-[65] hidden items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-xl bg-surface rounded-3xl border border-theme shadow-2xl overflow-hidden flex flex-col max-h-[85dvh]">
+        <div class="px-5 py-4 border-b border-theme flex items-center justify-between gap-2 shrink-0">
+            <div>
+                <h3 class="font-bold text-base text-main">⚡ สแกนคำที่เคยแทนที่ในตอนนี้</h3>
+                <p id="replaceHistoryModalSubtitle" class="text-xs text-sub mt-0.5">ตรวจสอบคำจากประวัติการค้นหา/แทนที่ที่พบในตอนปัจจุบัน</p>
+            </div>
+            <button id="btnCloseReplaceHistoryModal" type="button" class="p-2 rounded-xl bg-surface-variant text-sub hover:text-main transition">✕</button>
+        </div>
+        <div id="replaceHistoryScanList" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+        <div class="px-5 py-3.5 border-t border-theme bg-surface-variant/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <span class="text-[11px] text-sub">กด Undo ย้อนกลับได้เสมอหากต้องการแก้ไข</span>
+            <div class="flex items-center gap-2">
+                <button id="btnReplaceHistoryClose2" type="button" class="px-3.5 py-2 rounded-xl bg-surface border border-theme text-main text-xs font-semibold hover:bg-surface-variant transition">ปิด</button>
+                <button id="btnReplaceHistoryApplyAll" type="button" class="px-4 py-2 rounded-xl bg-accent text-white text-xs font-bold shadow-sm hover:opacity-95 transition">⚡ แทนที่ทั้งหมดในคลิกเดียว</button>
+            </div>
         </div>
     </div>
 </div>
@@ -6401,6 +6429,136 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         el.btnTopFind.addEventListener('click', toggleFindBar);
         const btnStripFindReplace = document.getElementById('btnStripFindReplace');
         if (btnStripFindReplace) btnStripFindReplace.addEventListener('click', toggleFindBar);
+
+        const btnScanReplaceHistory = document.getElementById('btnScanReplaceHistory');
+        const replaceHistoryModalBackdrop = document.getElementById('replaceHistoryModalBackdrop');
+        const replaceHistoryModalSubtitle = document.getElementById('replaceHistoryModalSubtitle');
+        const replaceHistoryScanList = document.getElementById('replaceHistoryScanList');
+        const btnCloseReplaceHistoryModal = document.getElementById('btnCloseReplaceHistoryModal');
+        const btnReplaceHistoryClose2 = document.getElementById('btnReplaceHistoryClose2');
+        const btnReplaceHistoryApplyAll = document.getElementById('btnReplaceHistoryApplyAll');
+
+        let lastScannedReplaceItems = [];
+
+        const scanReplaceHistoryInCurrentChapter = () => {
+            if (!getActiveChapter()) { showToast('ยังไม่มีนิยาย'); return; }
+            const hist = getReplaceHistory();
+            const entries = Object.entries(hist).filter(([kw, rep]) => kw && kw !== rep);
+            if (!entries.length) {
+                showToast('ยังไม่มีประวัติคำที่เคยแทนที่');
+                return;
+            }
+            const plain = stripRichInlineTags(el.novelEditor.value);
+            if (!plain.trim()) { showToast('ยังไม่มีเนื้อหาให้สแกน'); return; }
+
+            const found = [];
+            // Sort longer keywords first to avoid partial overlap issues
+            entries.sort((a, b) => b[0].length - a[0].length);
+            for (const [kw, rep] of entries) {
+                const re = new RegExp(escapeRegex(kw), 'g');
+                const matches = plain.match(re);
+                if (matches && matches.length > 0) {
+                    found.push({ kw, rep, count: matches.length });
+                }
+            }
+
+            if (!found.length) {
+                showToast('✅ ไม่พบคำจากประวัติการแทนที่ในตอนนี้');
+                return;
+            }
+
+            lastScannedReplaceItems = found;
+            const totalHits = found.reduce((s, x) => s + x.count, 0);
+            if (replaceHistoryModalSubtitle) {
+                replaceHistoryModalSubtitle.textContent = `พบ ${found.length} คำ (รวม ${totalHits.toLocaleString()} จุด) ในตอนปัจจุบัน`;
+            }
+            if (btnReplaceHistoryApplyAll) {
+                btnReplaceHistoryApplyAll.textContent = `⚡ แทนที่ทั้งหมด (${totalHits.toLocaleString()} จุด)`;
+            }
+            if (replaceHistoryScanList) {
+                replaceHistoryScanList.innerHTML = found.map((item, idx) => `
+                    <div class="p-3 rounded-2xl bg-surface-variant/70 border border-theme flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-sarabun flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-500 font-semibold break-all">${escapeHtml(item.kw)}</span>
+                                <span class="text-muted-custom">→</span>
+                                <span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold break-all">${escapeHtml(item.rep || '(ลบทิ้ง)')}</span>
+                                <span class="text-[11px] text-sub">(${item.count} จุด)</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" data-hist-apply-one="${idx}"
+                                class="px-2.5 py-1.5 rounded-xl bg-accent text-white text-[11px] font-semibold hover:opacity-95 transition">
+                                แทนที่
+                            </button>
+                            <button type="button" data-hist-remove="${idx}" title="ลบคำนี้ออกจากประวัติการจำ"
+                                class="p-1.5 rounded-xl bg-surface text-sub hover:text-rose-500 border border-theme text-[11px] transition">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            if (replaceHistoryModalBackdrop) openModal(replaceHistoryModalBackdrop);
+        };
+
+        if (btnScanReplaceHistory) btnScanReplaceHistory.addEventListener('click', scanReplaceHistoryInCurrentChapter);
+        if (btnCloseReplaceHistoryModal) btnCloseReplaceHistoryModal.addEventListener('click', () => closeModal(replaceHistoryModalBackdrop));
+        if (btnReplaceHistoryClose2) btnReplaceHistoryClose2.addEventListener('click', () => closeModal(replaceHistoryModalBackdrop));
+        if (replaceHistoryModalBackdrop) {
+            replaceHistoryModalBackdrop.addEventListener('click', (e) => {
+                if (e.target === replaceHistoryModalBackdrop) closeModal(replaceHistoryModalBackdrop);
+            });
+        }
+        if (replaceHistoryScanList) {
+            replaceHistoryScanList.addEventListener('click', (e) => {
+                const applyBtn = e.target.closest('[data-hist-apply-one]');
+                if (applyBtn) {
+                    const item = lastScannedReplaceItems[Number(applyBtn.getAttribute('data-hist-apply-one'))];
+                    if (!item) return;
+                    const re = new RegExp(escapeRegex(item.kw), 'g');
+                    pushUndoSnapshot(el.novelEditor.value);
+                    el.novelEditor.value = replaceTextPreservingRichTags(el.novelEditor.value, re, item.rep);
+                    lastSnapshot = el.novelEditor.value;
+                    syncEditorToState(false);
+                    showToast(`แทนที่ "${item.kw}" → "${item.rep}" (${item.count} จุด) แล้ว`);
+                    scanReplaceHistoryInCurrentChapter();
+                    return;
+                }
+                const remBtn = e.target.closest('[data-hist-remove]');
+                if (remBtn) {
+                    const item = lastScannedReplaceItems[Number(remBtn.getAttribute('data-hist-remove'))];
+                    if (!item) return;
+                    const hist = getReplaceHistory();
+                    delete hist[item.kw];
+                    if (state) {
+                        state.replaceHistory = hist;
+                        if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+                    }
+                    try { localStorage.setItem(REPLACE_HISTORY_KEY, JSON.stringify(hist)); } catch (_) {}
+                    showToast(`ลบ "${item.kw}" ออกจากประวัติแล้ว`);
+                    scanReplaceHistoryInCurrentChapter();
+                }
+            });
+        }
+        if (btnReplaceHistoryApplyAll) {
+            btnReplaceHistoryApplyAll.addEventListener('click', () => {
+                if (!lastScannedReplaceItems.length) return;
+                pushUndoSnapshot(el.novelEditor.value);
+                let content = el.novelEditor.value;
+                let totalHits = 0;
+                for (const item of lastScannedReplaceItems) {
+                    const re = new RegExp(escapeRegex(item.kw), 'g');
+                    content = replaceTextPreservingRichTags(content, re, item.rep);
+                    totalHits += item.count;
+                }
+                el.novelEditor.value = content;
+                lastSnapshot = content;
+                syncEditorToState(false);
+                closeModal(replaceHistoryModalBackdrop);
+                showToast(`⚡ แทนที่อัตโนมัติครบ ${lastScannedReplaceItems.length} คำ (รวม ${totalHits.toLocaleString()} จุด) แล้ว`);
+            });
+        }
         el.btnCloseFindReplace.addEventListener('click', () => el.findReplaceBar.classList.add('hidden'));
         el.findInput.addEventListener('input', () => { lastFindIndex = 0; richFindCursor = -1; updateFindInfo(); });
         el.findInput.addEventListener('keydown', (e) => {
