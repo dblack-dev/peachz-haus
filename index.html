@@ -5400,6 +5400,13 @@ ${wrappedText}`
         }
     }
 
+    function replaceTextPreservingRichTags(content, re, rep) {
+        return String(content || '')
+            .split(/(<\/?(?:b|i|u)>)/gi)
+            .map((part, idx) => (idx % 2 === 1 ? part : part.replace(re, rep)))
+            .join('');
+    }
+
     function replaceAllMatches() {
         const novel = getActiveNovel();
         const kw = el.findInput.value;
@@ -5411,11 +5418,12 @@ ${wrappedText}`
         const re = new RegExp(escapeRegex(kw), 'g');
         pushUndoSnapshot(el.novelEditor.value);
         if (scope === 'all') {
-            novel.chapters.forEach(ch => { ch.content = ch.content.replace(re, rep); });
+            novel.chapters.forEach(ch => { ch.content = replaceTextPreservingRichTags(ch.content, re, rep); });
             el.novelEditor.value = getActiveChapter().content;
         } else {
-            el.novelEditor.value = el.novelEditor.value.replace(re, rep);
+            el.novelEditor.value = replaceTextPreservingRichTags(el.novelEditor.value, re, rep);
         }
+        richFindCursor = -1;
         lastSnapshot = el.novelEditor.value;
         syncEditorToState(false);
         updateFindInfo();
@@ -6312,7 +6320,10 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             }
         });
         el.replaceInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                replaceAllMatches();
+            } else if (e.key === 'Enter') {
                 e.preventDefault();
                 replaceOneInEditor();
             } else if (e.key === 'Escape') {
