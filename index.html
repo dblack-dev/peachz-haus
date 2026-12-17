@@ -5353,10 +5353,33 @@ ${wrappedText}`
         lastFindIndex = idx + kw.length;
     }
 
+    const REPLACE_HISTORY_KEY = 'peachz_replace_history';
+    function getReplaceHistory() {
+        try {
+            const raw = localStorage.getItem(REPLACE_HISTORY_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (_) {
+            return {};
+        }
+    }
+    function saveReplaceHistory(kw, rep) {
+        if (!kw) return;
+        try {
+            const hist = getReplaceHistory();
+            hist[kw] = rep;
+            const keys = Object.keys(hist);
+            if (keys.length > 200) {
+                delete hist[keys[0]];
+            }
+            localStorage.setItem(REPLACE_HISTORY_KEY, JSON.stringify(hist));
+        } catch (_) {}
+    }
+
     function replaceOneInEditor() {
         const kw = el.findInput.value;
         const rep = el.replaceInput.value;
         if (!kw || !getActiveChapter()) return;
+        saveReplaceHistory(kw, rep);
         const richEl = document.getElementById('novelRichEditor');
         if (richEl && !richEl.classList.contains('hidden')) {
             const sel = window.getSelection();
@@ -5413,6 +5436,7 @@ ${wrappedText}`
         const rep = el.replaceInput.value;
         const scope = el.findScopeSelect.value;
         if (!kw || !novel) return;
+        saveReplaceHistory(kw, rep);
         const count = countMatches(kw, scope);
         if (count === 0) { showToast('ไม่พบคำที่ต้องการแทนที่'); return; }
         const re = new RegExp(escapeRegex(kw), 'g');
@@ -6292,6 +6316,10 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             if (picked && !picked.includes('\n')) {
                 el.findInput.value = picked;
                 richFindCursor = -1;
+                const hist = getReplaceHistory();
+                if (Object.prototype.hasOwnProperty.call(hist, picked)) {
+                    el.replaceInput.value = hist[picked];
+                }
             }
             updateFindInfo();
             (focusReplace ? el.replaceInput : el.findInput).focus();
