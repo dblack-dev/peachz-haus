@@ -899,17 +899,17 @@
 
             <!-- QUICK SYMBOL & TYPOGRAPHY STRIP -->
             <div class="no-print bg-surface border-b border-theme px-3 sm:px-5 py-1.5 shrink-0">
-                <div class="quick-strip-inner max-w-4xl mx-auto flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
-                    <div class="flex items-center gap-1.5 shrink-0">
+                <div class="quick-strip-inner max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1">
                         <button id="btnFmtBold" type="button" onmousedown="event.preventDefault()" title="ตัวหนา (Ctrl+B)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-bold transition active:scale-95">B</button>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-bold transition active:scale-95">B</button>
                         <button id="btnFmtItalic" type="button" onmousedown="event.preventDefault()" title="ตัวเอียง (Ctrl+I)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs italic font-serif transition active:scale-95">I</button>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] italic font-serif transition active:scale-95">I</button>
                         <button id="btnFmtUnderline" type="button" onmousedown="event.preventDefault()" title="ขีดเส้นใต้ (Ctrl+U)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs underline transition active:scale-95">U</button>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] underline transition active:scale-95">U</button>
                         <button id="btnFmtCleanMaiYamok" type="button" title="เคลียร์ช่องว่างหน้าตัว ๆ (ให้เหลือช่องว่างแค่ด้านหลัง)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-semibold transition active:scale-95 flex items-center gap-1">
-                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
+                            <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M10 12H3"/>
                                 <path d="m6 9-3 3 3 3"/>
                                 <path d="M14.5 7.5a2 2 0 1 1 2.8 1.8c-1.1.5-1.3 1.4-1.3 2.5 0 1.4 1.3 1.8 2.4 1.1.9-.6 1.6-.2 1.6.9 0 2.2-1.8 4.4-4 6.2"/>
@@ -917,63 +917,63 @@
                             <span>ลบเว้นหน้า ๆ</span>
                         </button>
                         <button type="button" data-insert-wrap="“|”" title="ใส่เครื่องหมายคำพูดโค้ง"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-sm font-sarabun font-bold transition active:scale-95">“ ”</button>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-sarabun font-bold transition active:scale-95">“ ”</button>
                         <button type="button" data-insert-text="…" title="แทรกจุดไข่ปลา (…)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-sm font-sarabun font-bold transition active:scale-95">…</button>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-sarabun font-bold transition active:scale-95">…</button>
                         <button type="button" data-insert-text="—" title="แทรกขีดยาว (—)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-sm font-sarabun font-bold transition active:scale-95">—</button>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-sarabun font-bold transition active:scale-95">—</button>
                         <button type="button" data-insert-wrap="『|』" title="ใส่วงเล็บเหลี่ยม 『 』"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-sm font-sarabun font-bold transition active:scale-95">『 』</button>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-sarabun font-bold transition active:scale-95">『 』</button>
                         <button type="button" data-insert-text="&#9;" title="แทรกย่อหน้า (Tab)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-medium transition active:scale-95 flex items-center gap-1">
-                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 8 7 12 3 16"/><line x1="21" y1="12" x2="11" y2="12"/><line x1="21" y1="6" x2="11" y2="6"/><line x1="21" y1="18" x2="11" y2="18"/></svg>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-medium transition active:scale-95 flex items-center gap-1">
+                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 8 7 12 3 16"/><line x1="21" y1="12" x2="11" y2="12"/><line x1="21" y1="6" x2="11" y2="6"/><line x1="21" y1="18" x2="11" y2="18"/></svg>
                             <span>ย่อหน้า</span>
                         </button>
                         <button id="btnStripCleanAi" type="button" title="ลบ ** ตัวเลขอ้างอิง [1] และแหล่งอ้างอิงที่ติดมาจาก AI ในคลิกเดียว (กด Undo ย้อนกลับได้)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <span>🧹 ล้างขยะ AI</span>
                         </button>
                         <button id="btnStripRemoveSingleAsterisk" type="button" title="ลบดอกจันตัวเดียว (*) ทั้งตอน หรือเฉพาะส่วนที่เลือก (ไม่แตะ ** หรือ *** แบ่งฉาก — กด Undo ย้อนกลับได้)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <span>✕ *</span>
                         </button>
                         <button id="btnStripRadar" type="button" title="ตรวจคำซ้ำถี่, เครื่องหมายคำพูดลืมปิด, เว้นวรรคไม้ยมก ๆ และย่อหน้ายาวเกินไป"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <span>🔍 เรดาร์คำซ้ำ</span>
                         </button>
                     </div>
 
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <div class="flex items-center bg-surface-variant rounded-xl p-0.5">
+                    <div class="flex flex-wrap items-center gap-1">
+                        <div class="flex items-center bg-surface-variant rounded-lg p-0.5">
                             <button id="btnStripUndo" type="button" onmousedown="event.preventDefault()" disabled title="ย้อนกลับ (Undo)"
-                                class="p-1.5 rounded-lg hover:bg-surface text-main disabled:opacity-35">
+                                class="p-1 rounded-md hover:bg-surface text-main disabled:opacity-35">
                                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
                             </button>
                             <button id="btnStripRedo" type="button" onmousedown="event.preventDefault()" disabled title="ทำซ้ำ (Redo)"
-                                class="p-1.5 rounded-lg hover:bg-surface text-main disabled:opacity-35">
+                                class="p-1 rounded-md hover:bg-surface text-main disabled:opacity-35">
                                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
                             </button>
                         </div>
 
                         <button id="btnStripFindReplace" type="button" onmousedown="event.preventDefault()" title="ค้นหาและแทนที่คำ (Ctrl+F)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-semibold transition active:scale-95 flex items-center gap-1">
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <span>🔎 ค้นหา/แทนที่</span>
                         </button>
 
                         <button id="btnToggleFocusMode" type="button" onmousedown="event.preventDefault()" title="ขยายโซนพิมพ์เต็มจอ (Focus Mode)"
-                            class="px-2.5 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft hover:text-accent text-xs font-semibold transition active:scale-95 flex items-center gap-1">
-                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
+                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
                             <span id="focusModeBtnLabel">ขยายจอ</span>
                         </button>
 
-                        <div class="flex items-center bg-surface-variant rounded-xl p-0.5">
-                            <button id="btnFontDec" type="button" title="ลดขนาดตัวอักษร" class="px-2 py-1 rounded-lg hover:bg-surface text-xs font-semibold">ก-</button>
+                        <div class="flex items-center bg-surface-variant rounded-lg p-0.5">
+                            <button id="btnFontDec" type="button" title="ลดขนาดตัวอักษร" class="px-1.5 py-0.5 rounded-md hover:bg-surface text-[11px] font-semibold">ก-</button>
                             <span id="fontSizeBadge" class="px-1 text-[11px] font-medium text-sub">18</span>
-                            <button id="btnFontInc" type="button" title="เพิ่มขนาดตัวอักษร" class="px-2 py-1 rounded-lg hover:bg-surface text-xs font-semibold">ก+</button>
+                            <button id="btnFontInc" type="button" title="เพิ่มขนาดตัวอักษร" class="px-1.5 py-0.5 rounded-md hover:bg-surface text-[11px] font-semibold">ก+</button>
                         </div>
 
                         <button id="btnLineHeight" type="button" title="สลับระยะห่างบรรทัด"
-                            class="px-2 py-1.5 rounded-xl bg-surface-variant hover:bg-accent-soft text-xs font-medium">
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-[11px] font-medium">
                             <span id="lineHeightBadge">1.8x</span>
                         </button>
                     </div>
