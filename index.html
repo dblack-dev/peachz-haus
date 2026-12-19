@@ -1962,6 +1962,8 @@ document.addEventListener('DOMContentLoaded', function () {
     let aiSuggestions = [];
     let undoStack = [];
     let redoStack = [];
+    let undoBurstActive = false;
+    let undoBurstTimer = null;
     let lastSnapshot = '';
     let saveTimer = null;
     let statsTimer = null;
@@ -3529,6 +3531,9 @@ ${wrappedText}`
     }
 
     function resetHistory(initialText) {
+        clearTimeout(undoBurstTimer);
+        undoBurstTimer = null;
+        undoBurstActive = false;
         undoStack = [];
         redoStack = [];
         lastSnapshot = initialText || '';
@@ -3536,34 +3541,59 @@ ${wrappedText}`
     }
 
     function pushUndoSnapshot(text) {
+        clearTimeout(undoBurstTimer);
+        undoBurstTimer = null;
+        undoBurstActive = false;
         if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== text) {
             undoStack.push(text);
-            if (undoStack.length > 60) undoStack.shift();
+            if (undoStack.length > 100) undoStack.shift();
         }
         redoStack = [];
-        lastSnapshot = el.novelEditor.value;
+        lastSnapshot = text;
         updateUndoRedoButtons();
+    }
+
+    function _applyUndoRedoValue(targetVal) {
+        clearTimeout(undoBurstTimer);
+        undoBurstTimer = null;
+        undoBurstActive = false;
+        const richEl = document.getElementById('novelRichEditor');
+        const scrollContainer = richEl ? richEl.closest('.overflow-y-auto') : null;
+        const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+        const savedWinY = window.scrollY;
+
+        el.novelEditor.value = targetVal;
+        lastSnapshot = targetVal;
+        syncEditorToState(false);
+        updateUndoRedoButtons();
+
+        if (scrollContainer) scrollContainer.scrollTop = savedScrollTop;
+        if (window.scrollY !== savedWinY) window.scrollTo(0, savedWinY);
+        requestAnimationFrame(() => {
+            if (scrollContainer) scrollContainer.scrollTop = savedScrollTop;
+        });
     }
 
     function performUndo() {
         if (!undoStack.length || !getActiveChapter()) return;
-        redoStack.push(el.novelEditor.value);
+        const currentVal = el.novelEditor.value;
         const prev = undoStack.pop();
-        el.novelEditor.value = prev;
-        lastSnapshot = prev;
-        syncEditorToState(false);
-        updateUndoRedoButtons();
+        if (prev === currentVal && undoStack.length) {
+            redoStack.push(currentVal);
+            _applyUndoRedoValue(undoStack.pop());
+        } else {
+            redoStack.push(currentVal);
+            _applyUndoRedoValue(prev);
+        }
         showToast('ย้อนกลับแล้ว (Undo)');
     }
 
     function performRedo() {
         if (!redoStack.length || !getActiveChapter()) return;
-        undoStack.push(el.novelEditor.value);
+        const currentVal = el.novelEditor.value;
         const next = redoStack.pop();
-        el.novelEditor.value = next;
-        lastSnapshot = next;
-        syncEditorToState(false);
-        updateUndoRedoButtons();
+        undoStack.push(currentVal);
+        _applyUndoRedoValue(next);
         showToast('ทำซ้ำแล้ว (Redo)');
     }
 
@@ -3682,8 +3712,22 @@ ${wrappedText}`
         const ch = getActiveChapter();
         if (!ch) return;
         const newVal = el.novelEditor.value;
-        if (recordUndo && Math.abs(newVal.length - lastSnapshot.length) >= 12) {
-            pushUndoSnapshot(lastSnapshot);
+        if (recordUndo && newVal !== lastSnapshot) {
+            if (!undoBurstActive) {
+                if (undoStack.length === 0 || undoStack[undoStack.length - 1] !== lastSnapshot) {
+                    undoStack.push(lastSnapshot);
+                    if (undoStack.length > 100) undoStack.shift();
+                }
+                redoStack = [];
+                undoBurstActive = true;
+                updateUndoRedoButtons();
+            }
+            clearTimeout(undoBurstTimer);
+            undoBurstTimer = setTimeout(() => {
+                undoBurstActive = false;
+                lastSnapshot = el.novelEditor.value;
+            }, 650);
+        } else if (!recordUndo) {
             lastSnapshot = newVal;
         }
         ch.content = newVal;
@@ -6789,9 +6833,16 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 if (k === 'f' || k === 'h') {
                     e.preventDefault();
                     openFindBarWithSelection(k === 'h');
-                } else if (k === 'y' && document.activeElement === el.novelEditor) {
-                    e.preventDefault();
-                    performRedo();
+                } else {
+                    const activeEl = document.activeElement;
+                    const inEditor = activeEl === el.novelEditor || activeEl === document.getElementById('novelRichEditor');
+                    if (inEditor && k === 'z' && !e.shiftKey) {
+                        e.preventDefault();
+                        performUndo();
+                    } else if (inEditor && (k === 'y' || (k === 'z' && e.shiftKey))) {
+                        e.preventDefault();
+                        performRedo();
+                    }
                 }
             }
         });
