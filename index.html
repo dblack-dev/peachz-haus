@@ -362,9 +362,68 @@
         body.focus-mode #sidebarBackdrop {
             display: none !important;
         }
+        body.focus-mode header,
+        body.focus-mode #realtimeStatsBar {
+            display: none !important;
+        }
+        body.focus-mode #quickFormatStrip {
+            padding: 4px 10px !important;
+        }
+        body.focus-mode #quickFormatStrip button {
+            padding-top: 2px !important;
+            padding-bottom: 2px !important;
+        }
         body.focus-mode #editorWorkspaceCard,
         body.focus-mode #handoffReceiveBanner {
             max-width: min(1100px, 100%) !important;
+        }
+        body.focus-mode #editorWorkspaceCard {
+            padding: 12px 18px !important;
+            border-radius: 16px !important;
+        }
+        body.focus-mode #editorChapterTitleInput {
+            font-size: 1.15rem !important;
+            padding-bottom: 6px !important;
+            margin-bottom: 8px !important;
+        }
+        body.focus-mode #bottomActionBar {
+            padding: 4px 10px !important;
+        }
+        body.focus-mode #bottomActionBar .bottom-bar-inner {
+            gap: 6px !important;
+        }
+        body.focus-mode #bottomActionBar .pill-btn {
+            padding: 5px 10px !important;
+            font-size: 11.5px !important;
+            min-height: 30px !important;
+        }
+        #btnToggleFocusBottomBar {
+            display: none;
+        }
+        body.focus-mode #btnToggleFocusBottomBar {
+            display: inline-flex;
+        }
+        #btnExpandFocusBottomBar {
+            display: none;
+        }
+        body.focus-mode.focus-bottom-collapsed #bottomActionBar .bottom-bar-inner {
+            display: none !important;
+        }
+        body.focus-mode.focus-bottom-collapsed #bottomActionBar {
+            padding: 0 !important;
+            border-top: none !important;
+            background: transparent !important;
+        }
+        body.focus-mode.focus-bottom-collapsed #btnExpandFocusBottomBar {
+            display: inline-flex;
+            position: fixed;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 45;
+        }
+        body.focus-mode.focus-ref-open.focus-bottom-collapsed #btnExpandFocusBottomBar {
+            left: calc((100vw - var(--focus-ref-width, 420px)) / 2);
         }
         body.focus-mode #bottomActionBar .bottom-bar-inner,
         body.focus-mode #findReplaceBar > div,
@@ -722,7 +781,7 @@
     <!-- =====================================================================
          REAL-TIME THAI STATS BAR
          ===================================================================== -->
-    <div class="no-print bg-surface border-b border-theme px-3 sm:px-5 py-2 shrink-0 z-20">
+    <div id="realtimeStatsBar" class="no-print bg-surface border-b border-theme px-3 sm:px-5 py-2 shrink-0 z-20">
         <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
                 <div class="flex items-center gap-1 shrink-0" title="จำนวนคำภาษาไทย (ไม่นับไม้ยมก ๆ และไปยาลน้อย ฯ)">
@@ -945,7 +1004,7 @@
             </div>
 
             <!-- QUICK SYMBOL & TYPOGRAPHY STRIP -->
-            <div class="no-print bg-surface border-b border-theme px-3 sm:px-5 py-1.5 shrink-0">
+            <div id="quickFormatStrip" class="no-print bg-surface border-b border-theme px-3 sm:px-5 py-1.5 shrink-0">
                 <div class="quick-strip-inner max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-1.5">
                     <div class="flex flex-wrap items-center gap-1">
                         <button id="btnFmtBold" type="button" onmousedown="event.preventDefault()" title="ตัวหนา (Ctrl+B)"
@@ -1194,8 +1253,16 @@
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
                             <span>ล้างข้อมูล</span>
                         </button>
+
+                        <button id="btnToggleFocusBottomBar" type="button" class="pill-btn pill-neutral" title="พับซ่อนแถบปุ่มล่างเพื่อขยายพื้นที่เขียน">
+                            <span>▼ พับแถบ</span>
+                        </button>
                     </div>
                 </div>
+                <button id="btnExpandFocusBottomBar" type="button" title="กางแถบปุ่มล่างออก"
+                    class="items-center gap-1 px-3 py-1 rounded-full bg-surface border border-theme shadow-md text-[11px] font-semibold text-main hover:bg-accent-soft hover:text-accent transition">
+                    <span>▲ แถบปุ่มล่าง</span>
+                </button>
             </div>
         </main>
     </div>
@@ -6752,14 +6819,36 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             });
         }
 
+        const btnToggleFocusBottomBar = document.getElementById('btnToggleFocusBottomBar');
+        const btnExpandFocusBottomBar = document.getElementById('btnExpandFocusBottomBar');
+        const applyFocusBottomCollapsedUI = (collapsed) => {
+            document.body.classList.toggle('focus-bottom-collapsed', !!collapsed);
+        };
         const applyFocusModeUI = (enabled) => {
             document.body.classList.toggle('focus-mode', !!enabled);
             if (btnToggleFocusMode) btnToggleFocusMode.classList.toggle('fmt-btn-active', !!enabled);
             if (focusModeBtnLabel) focusModeBtnLabel.textContent = enabled ? 'ย่อกลับ' : 'ขยายจอ';
             let refPref = false;
-            try { refPref = localStorage.getItem('peachz_focus_ref_open') === '1'; } catch (_) {}
+            let bottomCollapsedPref = false;
+            try {
+                refPref = localStorage.getItem('peachz_focus_ref_open') === '1';
+                bottomCollapsedPref = localStorage.getItem('peachz_focus_bottom_collapsed') === '1';
+            } catch (_) {}
             applyFocusRefUI(enabled && refPref);
+            applyFocusBottomCollapsedUI(enabled && bottomCollapsedPref);
         };
+        if (btnToggleFocusBottomBar) {
+            btnToggleFocusBottomBar.addEventListener('click', () => {
+                applyFocusBottomCollapsedUI(true);
+                try { localStorage.setItem('peachz_focus_bottom_collapsed', '1'); } catch (_) {}
+            });
+        }
+        if (btnExpandFocusBottomBar) {
+            btnExpandFocusBottomBar.addEventListener('click', () => {
+                applyFocusBottomCollapsedUI(false);
+                try { localStorage.setItem('peachz_focus_bottom_collapsed', '0'); } catch (_) {}
+            });
+        }
         try {
             if (focusRefTextarea) {
                 focusRefTextarea.value = localStorage.getItem('peachz_focus_ref_note') || '';
