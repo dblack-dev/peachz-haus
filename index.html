@@ -450,6 +450,37 @@
             border-left: 1px solid var(--border-theme);
             box-shadow: -8px 0 32px rgba(0, 0, 0, 0.22);
         }
+        #focusRefPanel.ref-dark {
+            background-color: #14121f !important;
+            border-left-color: #2c2740 !important;
+            color: #f3f0ff !important;
+        }
+        #focusRefPanel.ref-dark .border-theme {
+            border-color: #2c2740 !important;
+        }
+        #focusRefPanel.ref-dark .text-main {
+            color: #f3f0ff !important;
+        }
+        #focusRefPanel.ref-dark .text-sub {
+            color: #b5adc9 !important;
+        }
+        #focusRefPanel.ref-dark .bg-surface-variant {
+            background-color: #211d32 !important;
+            color: #e8e2f8 !important;
+        }
+        #focusRefPanel.ref-dark .bg-surface-variant:hover {
+            background-color: #2f2947 !important;
+            color: #ff9c5a !important;
+        }
+        #focusRefPanel.ref-dark #focusRefTextarea {
+            background-color: #0b0a12 !important;
+            color: #f1edf9 !important;
+            border-color: #2c2740 !important;
+            caret-color: #ff9c5a;
+        }
+        #focusRefPanel.ref-dark #focusRefTextarea::placeholder {
+            color: #7c7494 !important;
+        }
         #focusRefResizeHandle {
             position: absolute;
             left: 0;
@@ -1191,6 +1222,10 @@
                             <button id="btnFocusRefClear" type="button" title="ล้างข้อความในช่องนี้"
                                 class="px-2 py-1 rounded-lg bg-rose-500/12 text-rose-500 hover:bg-rose-500/20 text-[11px] font-semibold transition">
                                 ล้าง
+                            </button>
+                            <button id="btnFocusRefTheme" type="button" title="สลับโหมดมืด/สว่างเฉพาะช่องข้อมูลเทียบ"
+                                class="p-1 rounded-lg bg-surface-variant text-sub hover:text-main text-xs transition">
+                                ☀️
                             </button>
                             <button id="btnFocusRefReset" type="button" title="รีเซ็ตความกว้างกลับค่าเริ่มต้น"
                                 class="p-1 rounded-lg bg-surface-variant text-sub hover:text-main text-xs transition">
@@ -6849,7 +6884,13 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 try { localStorage.setItem('peachz_focus_bottom_collapsed', '0'); } catch (_) {}
             });
         }
+        const btnFocusRefTheme = document.getElementById('btnFocusRefTheme');
+        const applyFocusRefDarkUI = (isDark) => {
+            if (focusRefPanel) focusRefPanel.classList.toggle('ref-dark', !!isDark);
+            if (btnFocusRefTheme) btnFocusRefTheme.textContent = isDark ? '☀️' : '🌙';
+        };
         try {
+            applyFocusRefDarkUI(localStorage.getItem('peachz_focus_ref_dark') !== '0');
             if (focusRefTextarea) {
                 focusRefTextarea.value = localStorage.getItem('peachz_focus_ref_note') || '';
                 focusRefTextarea.addEventListener('input', () => {
@@ -6858,6 +6899,13 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             }
             applyFocusModeUI(localStorage.getItem('peachz_focus_mode') === '1');
         } catch (_) {}
+        if (btnFocusRefTheme) {
+            btnFocusRefTheme.addEventListener('click', () => {
+                const next = !focusRefPanel?.classList.contains('ref-dark');
+                applyFocusRefDarkUI(next);
+                try { localStorage.setItem('peachz_focus_ref_dark', next ? '1' : '0'); } catch (_) {}
+            });
+        }
         if (btnToggleFocusMode) {
             btnToggleFocusMode.addEventListener('click', () => {
                 const next = !document.body.classList.contains('focus-mode');
