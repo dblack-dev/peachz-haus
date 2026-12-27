@@ -7723,29 +7723,131 @@ try {
     let cloudPushTimer = null;
     let initialSyncDone = false;
     let firestorePermissionWarned = false;
+    let snapshotSeq = 0;
+
+    const SINGLE_DOC_BYTE_LIMIT = 750000;
+    const CHUNK_CHAR_LIMIT = 180000;
 
     function formatTimeHHMM(ts) {
         const d = new Date(ts || Date.now());
         return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
 
+    function utf8ByteLength(str) {
+        try {
+            return new TextEncoder().encode(str).length;
+        } catch (e) {
+            return String(str || '').length * 3;
+        }
+    }
+
+    function splitStringIntoChunks(str, maxChars = CHUNK_CHAR_LIMIT) {
+        const chunks = [];
+        let i = 0;
+        while (i < str.length) {
+            let end = Math.min(i + maxChars, str.length);
+            if (end < str.length) {
+                const code = str.charCodeAt(end - 1);
+                if (code >= 0xD800 && code <= 0xDBFF) {
+                    end -= 1;
+                }
+            }
+            if (end <= i) end = Math.min(i + maxChars, str.length);
+            chunks.push(str.slice(i, end));
+            i = end;
+        }
+        return chunks;
+    }
+
+    async function readCloudStateJson(user, remote) {
+        if (remote?.isChunked && Number(remote.chunkCount) > 0) {
+            const count = Number(remote.chunkCount);
+            const expectedBatchId = remote.syncBatchId || '';
+            const chunkRefs = Array.from({ length: count }, (_, idx) =>
+                doc(db, 'users', user.uid, 'sync', `studioState_chunk_${idx}`)
+            );
+            const snaps = await Promise.all(chunkRefs.map((ref) => getDoc(ref)));
+            const parts = [];
+            for (let idx = 0; idx < snaps.length; idx++) {
+                const s = snaps[idx];
+                if (!s.exists()) {
+                    throw new Error(`ไม่พบข้อมูลซิงค์ส่วนที่ ${idx + 1}/${count}`);
+                }
+                const d = s.data();
+                if (expectedBatchId && d?.syncBatchId && d.syncBatchId !== expectedBatchId) {
+                    throw new Error('ข้อมูล Cloud กำลังซิงค์ไม่สมบูรณ์ กรุณาลองใหม่');
+                }
+                if (typeof d?.data !== 'string') {
+                    throw new Error(`ข้อมูลซิงค์ส่วนที่ ${idx + 1}/${count} เสียหาย`);
+                }
+                parts.push(d.data);
+            }
+            return parts.join('');
+        }
+        return remote?.stateJson || '';
+    }
+
+    function savePreSyncBackup(localJson) {
+        if (!localJson) return;
+        try {
+            window.localStorage.setItem('peachz_haus_pre_sync_backup', localJson);
+        } catch (e) {}
+    }
+
     async function pushToCloud(user, stateJson, updatedAt) {
         if (!user || !stateJson) return;
+        const ts = updatedAt || Date.now();
+        const bytes = utf8ByteLength(stateJson);
         const syncRef = doc(db, 'users', user.uid, 'sync', 'studioState');
         try {
-            await setDoc(syncRef, {
-                stateJson,
-                updatedAt: updatedAt || Date.now(),
-                updatedBy: deviceId
-            });
-            window.peachzCloudBridge?.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(updatedAt)}`);
+            if (bytes <= SINGLE_DOC_BYTE_LIMIT) {
+                await setDoc(syncRef, {
+                    stateJson,
+                    isChunked: false,
+                    chunkCount: 0,
+                    totalBytes: bytes,
+                    updatedAt: ts,
+                    updatedBy: deviceId
+                });
+                window.peachzCloudBridge?.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(ts)}`);
+            } else {
+                const chunks = splitStringIntoChunks(stateJson, CHUNK_CHAR_LIMIT);
+                const syncBatchId = `${ts}_${Math.random().toString(36).slice(2, 8)}`;
+                for (let i = 0; i < chunks.length; i += 4) {
+                    const slice = chunks.slice(i, i + 4);
+                    await Promise.all(slice.map((chunkData, offset) => {
+                        const idx = i + offset;
+                        const chunkRef = doc(db, 'users', user.uid, 'sync', `studioState_chunk_${idx}`);
+                        return setDoc(chunkRef, {
+                            index: idx,
+                            syncBatchId,
+                            data: chunkData,
+                            updatedAt: ts,
+                            updatedBy: deviceId
+                        });
+                    }));
+                }
+                await setDoc(syncRef, {
+                    stateJson: '',
+                    isChunked: true,
+                    chunkCount: chunks.length,
+                    syncBatchId,
+                    totalBytes: bytes,
+                    updatedAt: ts,
+                    updatedBy: deviceId
+                });
+                window.peachzCloudBridge?.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(ts)} (${chunks.length} ส่วน)`);
+            }
         } catch (err) {
             console.warn('Firestore sync write failed:', err);
             if ((err?.code === 'permission-denied' || err?.code === 'failed-precondition') && !firestorePermissionWarned) {
                 firestorePermissionWarned = true;
                 notify('ยังไม่ได้เปิดใช้งาน Firestore หรือยังไม่ได้ตั้งค่า Security Rules ใน Firebase Console');
             } else {
-                window.peachzCloudBridge?.setSaveStatus('บันทึกในเครื่อง (รอซิงค์)');
+                window.peachzCloudBridge?.setSaveStatus('บันทึกในเครื่อง (ซิงค์ไม่สำเร็จ)');
+                if (navigator.onLine) {
+                    notify('ซิงค์ Cloud ไม่สำเร็จ: ' + (err?.message || err?.code || 'Unknown error'));
+                }
             }
         }
     }
@@ -7795,7 +7897,8 @@ try {
         renderAuthUI(user);
 
         const syncRef = doc(db, 'users', user.uid, 'sync', 'studioState');
-        unsubscribeSync = onSnapshot(syncRef, (snap) => {
+        unsubscribeSync = onSnapshot(syncRef, async (snap) => {
+            const seq = ++snapshotSeq;
             const bridge = window.peachzCloudBridge;
             if (!bridge) return;
             const local = bridge.getStateSnapshot();
@@ -7812,24 +7915,40 @@ try {
             const remote = snap.data();
             const remoteUpdatedAt = Number(remote?.updatedAt) || 0;
             const isFromOtherDevice = remote?.updatedBy !== deviceId;
-            let remoteHasExtras = false;
-            try {
-                const rp = remote?.stateJson ? JSON.parse(remote.stateJson) : null;
-                remoteHasExtras = Boolean(rp && rp.__cloudExtras && Array.isArray(rp.__cloudExtras.savedApiKeys));
-            } catch (e) {}
+            const hasRemotePayload = Boolean(remote?.stateJson || (remote?.isChunked && Number(remote?.chunkCount) > 0));
+            let remoteHasExtras = Boolean(remote?.isChunked);
+            if (!remote?.isChunked && remote?.stateJson) {
+                try {
+                    const rp = JSON.parse(remote.stateJson);
+                    remoteHasExtras = Boolean(rp && rp.__cloudExtras && Array.isArray(rp.__cloudExtras.savedApiKeys));
+                } catch (e) {}
+            }
 
-            if (remote?.stateJson && remoteUpdatedAt > local.updatedAt && (isFromOtherDevice || !initialSyncDone)) {
-                const applied = bridge.applyRemoteState(remote.stateJson, remoteUpdatedAt);
-                if (applied) {
-                    bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt)}`);
-                    if (!initialSyncDone) {
-                        notify('โหลดข้อมูลล่าสุดจาก Cloud แล้ว');
+            const wasInitialDone = initialSyncDone;
+            if (hasRemotePayload && remoteUpdatedAt > local.updatedAt && (isFromOtherDevice || !wasInitialDone)) {
+                try {
+                    const remoteStateJson = await readCloudStateJson(user, remote);
+                    if (seq !== snapshotSeq || activeUser?.uid !== user.uid) return;
+                    if (remoteStateJson) {
+                        savePreSyncBackup(local.stateJson);
+                        const applied = bridge.applyRemoteState(remoteStateJson, remoteUpdatedAt);
+                        if (applied) {
+                            const chunkLabel = remote?.isChunked ? ` (${remote.chunkCount} ส่วน)` : '';
+                            bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt)}${chunkLabel}`);
+                            if (!wasInitialDone) {
+                                notify('โหลดข้อมูลล่าสุดจาก Cloud แล้ว');
+                            }
+                        }
                     }
+                } catch (err) {
+                    console.warn('readCloudStateJson failed:', err);
+                    notify(err?.message || 'โหลดข้อมูลจาก Cloud ไม่สำเร็จ');
                 }
-            } else if (!initialSyncDone && (local.updatedAt > remoteUpdatedAt || !remoteHasExtras)) {
+            } else if (!wasInitialDone && (local.updatedAt > remoteUpdatedAt || !remoteHasExtras)) {
                 pushToCloud(user, local.stateJson, Math.max(local.updatedAt, Date.now()));
-            } else if (!initialSyncDone) {
-                bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt || local.updatedAt)}`);
+            } else if (!wasInitialDone) {
+                const chunkLabel = remote?.isChunked ? ` (${remote.chunkCount} ส่วน)` : '';
+                bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt || local.updatedAt)}${chunkLabel}`);
             }
 
             initialSyncDone = true;
@@ -7924,10 +8043,16 @@ try {
                 if (snap.exists()) {
                     const remote = snap.data();
                     const remoteUpdatedAt = Number(remote?.updatedAt) || 0;
-                    if (remote?.stateJson && remoteUpdatedAt > local.updatedAt) {
-                        bridge.applyRemoteState(remote.stateJson, remoteUpdatedAt);
-                        bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt)}`);
-                        notify('ดึงข้อมูลล่าสุดจาก Cloud เรียบร้อยแล้ว');
+                    const hasRemotePayload = Boolean(remote?.stateJson || (remote?.isChunked && Number(remote?.chunkCount) > 0));
+                    if (hasRemotePayload && remoteUpdatedAt > local.updatedAt) {
+                        const remoteStateJson = await readCloudStateJson(activeUser, remote);
+                        if (remoteStateJson) {
+                            savePreSyncBackup(local.stateJson);
+                            bridge.applyRemoteState(remoteStateJson, remoteUpdatedAt);
+                            const chunkLabel = remote?.isChunked ? ` (${remote.chunkCount} ส่วน)` : '';
+                            bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt)}${chunkLabel}`);
+                            notify('ดึงข้อมูลล่าสุดจาก Cloud เรียบร้อยแล้ว');
+                        }
                     } else {
                         const nowTs = Math.max(local.updatedAt, Date.now());
                         await pushToCloud(activeUser, local.stateJson, nowTs);
@@ -7940,7 +8065,7 @@ try {
                 }
                 userDropdown.classList.add('hidden');
             } catch (err) {
-                notify('ซิงค์ไม่สำเร็จ (กรุณาเช็กการเชื่อมต่ออินเทอร์เน็ต)');
+                notify('ซิงค์ไม่สำเร็จ: ' + (err?.message || 'กรุณาเช็กการเชื่อมต่ออินเทอร์เน็ต'));
             } finally {
                 btnManualSync.disabled = false;
                 if (span) span.textContent = 'ซิงค์ Cloud ทันที';
