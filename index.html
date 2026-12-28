@@ -7772,13 +7772,37 @@ try {
         return chunks;
     }
 
-    async function readCloudStateJson(user, remote) {
+    function parseChunkManifest(remote) {
         if (remote?.isChunked && Number(remote.chunkCount) > 0) {
-            const count = Number(remote.chunkCount);
-            const expectedHashes = Array.isArray(remote.chunkHashes) && remote.chunkHashes.length === count
-                ? remote.chunkHashes
+            return {
+                chunkCount: Number(remote.chunkCount),
+                chunkHashes: Array.isArray(remote.chunkHashes) ? remote.chunkHashes : null,
+                syncBatchId: remote.syncBatchId || ''
+            };
+        }
+        if (typeof remote?.stateJson === 'string' && remote.stateJson.startsWith('{"__peachzChunkedV2":true')) {
+            try {
+                const parsed = JSON.parse(remote.stateJson);
+                if (parsed && parsed.__peachzChunkedV2 === true && Number(parsed.chunkCount) > 0) {
+                    return {
+                        chunkCount: Number(parsed.chunkCount),
+                        chunkHashes: Array.isArray(parsed.chunkHashes) ? parsed.chunkHashes : null,
+                        syncBatchId: parsed.syncBatchId || ''
+                    };
+                }
+            } catch (e) {}
+        }
+        return null;
+    }
+
+    async function readCloudStateJson(user, remote) {
+        const manifest = parseChunkManifest(remote);
+        if (manifest && manifest.chunkCount > 0) {
+            const count = manifest.chunkCount;
+            const expectedHashes = Array.isArray(manifest.chunkHashes) && manifest.chunkHashes.length === count
+                ? manifest.chunkHashes
                 : null;
-            const expectedBatchId = remote.syncBatchId || '';
+            const expectedBatchId = manifest.syncBatchId || '';
             const chunkRefs = Array.from({ length: count }, (_, idx) =>
                 doc(db, 'users', user.uid, 'sync', `studioState_chunk_${idx}`)
             );
@@ -7791,18 +7815,19 @@ try {
                     throw new Error(`ไม่พบข้อมูลซิงค์ส่วนที่ ${idx + 1}/${count}`);
                 }
                 const d = s.data();
-                if (typeof d?.data !== 'string') {
+                const chunkText = typeof d?.stateJson === 'string' ? d.stateJson : d?.data;
+                if (typeof chunkText !== 'string') {
                     throw new Error(`ข้อมูลซิงค์ส่วนที่ ${idx + 1}/${count} เสียหาย`);
                 }
-                const actualHash = fnv1aHash(d.data);
+                const actualHash = fnv1aHash(chunkText);
                 if (expectedHashes) {
-                    if (d.chunkHash !== expectedHashes[idx] && actualHash !== expectedHashes[idx]) {
+                    if (actualHash !== expectedHashes[idx]) {
                         throw new Error('ข้อมูล Cloud กำลังซิงค์ไม่สมบูรณ์ กรุณาลองใหม่');
                     }
                 } else if (expectedBatchId && d?.syncBatchId && d.syncBatchId !== expectedBatchId) {
                     throw new Error('ข้อมูล Cloud กำลังซิงค์ไม่สมบูรณ์ กรุณาลองใหม่');
                 }
-                parts.push(d.data);
+                parts.push(chunkText);
                 verifiedHashes.push(actualHash);
             }
             lastSyncedChunkHashes.clear();
@@ -7825,9 +7850,6 @@ try {
         if (bytes <= SINGLE_DOC_BYTE_LIMIT) {
             await setDoc(syncRef, {
                 stateJson,
-                isChunked: false,
-                chunkCount: 0,
-                totalBytes: bytes,
                 updatedAt: ts,
                 updatedBy: deviceId
             });
@@ -7851,23 +7873,22 @@ try {
             await Promise.all(slice.map((item) => {
                 const chunkRef = doc(db, 'users', user.uid, 'sync', `studioState_chunk_${item.idx}`);
                 return setDoc(chunkRef, {
-                    index: item.idx,
-                    chunkHash: item.hash,
-                    syncBatchId,
-                    data: item.data,
+                    stateJson: item.data,
                     updatedAt: ts,
                     updatedBy: deviceId
                 });
             }));
         }
 
-        await setDoc(syncRef, {
-            stateJson: '',
-            isChunked: true,
+        const manifestJson = JSON.stringify({
+            __peachzChunkedV2: true,
             chunkCount: chunks.length,
             chunkHashes,
             syncBatchId,
-            totalBytes: bytes,
+            totalBytes: bytes
+        });
+        await setDoc(syncRef, {
+            stateJson: manifestJson,
             updatedAt: ts,
             updatedBy: deviceId
         });
@@ -7996,9 +8017,10 @@ try {
             const remote = snap.data();
             const remoteUpdatedAt = Number(remote?.updatedAt) || 0;
             const isFromOtherDevice = remote?.updatedBy !== deviceId;
-            const hasRemotePayload = Boolean(remote?.stateJson || (remote?.isChunked && Number(remote?.chunkCount) > 0));
-            let remoteHasExtras = Boolean(remote?.isChunked);
-            if (!remote?.isChunked && remote?.stateJson) {
+            const manifest = parseChunkManifest(remote);
+            const hasRemotePayload = Boolean(remote?.stateJson || manifest);
+            let remoteHasExtras = Boolean(manifest);
+            if (!manifest && remote?.stateJson) {
                 try {
                     const rp = JSON.parse(remote.stateJson);
                     remoteHasExtras = Boolean(rp && rp.__cloudExtras && Array.isArray(rp.__cloudExtras.savedApiKeys));
@@ -8014,7 +8036,7 @@ try {
                         savePreSyncBackup(local.stateJson);
                         const applied = bridge.applyRemoteState(remoteStateJson, remoteUpdatedAt);
                         if (applied) {
-                            const chunkLabel = remote?.isChunked ? ` (${remote.chunkCount} ส่วน)` : '';
+                            const chunkLabel = manifest ? ` (${manifest.chunkCount} ส่วน)` : '';
                             bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt)}${chunkLabel}`);
                             if (!wasInitialDone) {
                                 notify('โหลดข้อมูลล่าสุดจาก Cloud แล้ว');
@@ -8028,7 +8050,7 @@ try {
             } else if (!wasInitialDone && (local.updatedAt > remoteUpdatedAt || !remoteHasExtras)) {
                 pushToCloud(user, local.stateJson, Math.max(local.updatedAt, Date.now()));
             } else if (!wasInitialDone) {
-                const chunkLabel = remote?.isChunked ? ` (${remote.chunkCount} ส่วน)` : '';
+                const chunkLabel = manifest ? ` (${manifest.chunkCount} ส่วน)` : '';
                 bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt || local.updatedAt)}${chunkLabel}`);
             }
 
@@ -8124,13 +8146,14 @@ try {
                 if (snap.exists()) {
                     const remote = snap.data();
                     const remoteUpdatedAt = Number(remote?.updatedAt) || 0;
-                    const hasRemotePayload = Boolean(remote?.stateJson || (remote?.isChunked && Number(remote?.chunkCount) > 0));
+                    const manifest = parseChunkManifest(remote);
+                    const hasRemotePayload = Boolean(remote?.stateJson || manifest);
                     if (hasRemotePayload && remoteUpdatedAt > local.updatedAt) {
                         const remoteStateJson = await readCloudStateJson(activeUser, remote);
                         if (remoteStateJson) {
                             savePreSyncBackup(local.stateJson);
                             bridge.applyRemoteState(remoteStateJson, remoteUpdatedAt);
-                            const chunkLabel = remote?.isChunked ? ` (${remote.chunkCount} ส่วน)` : '';
+                            const chunkLabel = manifest ? ` (${manifest.chunkCount} ส่วน)` : '';
                             bridge.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(remoteUpdatedAt)}${chunkLabel}`);
                             notify('ดึงข้อมูลล่าสุดจาก Cloud เรียบร้อยแล้ว');
                         }
