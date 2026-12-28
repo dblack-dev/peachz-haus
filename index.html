@@ -7724,6 +7724,9 @@ try {
     let initialSyncDone = false;
     let firestorePermissionWarned = false;
     let snapshotSeq = 0;
+    let pushInFlight = false;
+    let queuedPushPayload = null;
+    const lastSyncedChunkHashes = new Map();
 
     const SINGLE_DOC_BYTE_LIMIT = 750000;
     const CHUNK_CHAR_LIMIT = 180000;
@@ -7739,6 +7742,16 @@ try {
         } catch (e) {
             return String(str || '').length * 3;
         }
+    }
+
+    function fnv1aHash(str) {
+        let h = 2166136261;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return 'h_' + (h >>> 0).toString(36) + '_' + s.length;
     }
 
     function splitStringIntoChunks(str, maxChars = CHUNK_CHAR_LIMIT) {
@@ -7762,26 +7775,38 @@ try {
     async function readCloudStateJson(user, remote) {
         if (remote?.isChunked && Number(remote.chunkCount) > 0) {
             const count = Number(remote.chunkCount);
+            const expectedHashes = Array.isArray(remote.chunkHashes) && remote.chunkHashes.length === count
+                ? remote.chunkHashes
+                : null;
             const expectedBatchId = remote.syncBatchId || '';
             const chunkRefs = Array.from({ length: count }, (_, idx) =>
                 doc(db, 'users', user.uid, 'sync', `studioState_chunk_${idx}`)
             );
             const snaps = await Promise.all(chunkRefs.map((ref) => getDoc(ref)));
             const parts = [];
+            const verifiedHashes = [];
             for (let idx = 0; idx < snaps.length; idx++) {
                 const s = snaps[idx];
                 if (!s.exists()) {
                     throw new Error(`ไม่พบข้อมูลซิงค์ส่วนที่ ${idx + 1}/${count}`);
                 }
                 const d = s.data();
-                if (expectedBatchId && d?.syncBatchId && d.syncBatchId !== expectedBatchId) {
-                    throw new Error('ข้อมูล Cloud กำลังซิงค์ไม่สมบูรณ์ กรุณาลองใหม่');
-                }
                 if (typeof d?.data !== 'string') {
                     throw new Error(`ข้อมูลซิงค์ส่วนที่ ${idx + 1}/${count} เสียหาย`);
                 }
+                const actualHash = fnv1aHash(d.data);
+                if (expectedHashes) {
+                    if (d.chunkHash !== expectedHashes[idx] && actualHash !== expectedHashes[idx]) {
+                        throw new Error('ข้อมูล Cloud กำลังซิงค์ไม่สมบูรณ์ กรุณาลองใหม่');
+                    }
+                } else if (expectedBatchId && d?.syncBatchId && d.syncBatchId !== expectedBatchId) {
+                    throw new Error('ข้อมูล Cloud กำลังซิงค์ไม่สมบูรณ์ กรุณาลองใหม่');
+                }
                 parts.push(d.data);
+                verifiedHashes.push(actualHash);
             }
+            lastSyncedChunkHashes.clear();
+            verifiedHashes.forEach((h, idx) => lastSyncedChunkHashes.set(idx, h));
             return parts.join('');
         }
         return remote?.stateJson || '';
@@ -7794,60 +7819,113 @@ try {
         } catch (e) {}
     }
 
-    async function pushToCloud(user, stateJson, updatedAt) {
-        if (!user || !stateJson) return;
-        const ts = updatedAt || Date.now();
+    async function writeCloudPayloadOnce(user, stateJson, ts, forceAllChunks) {
         const bytes = utf8ByteLength(stateJson);
         const syncRef = doc(db, 'users', user.uid, 'sync', 'studioState');
-        try {
-            if (bytes <= SINGLE_DOC_BYTE_LIMIT) {
-                await setDoc(syncRef, {
-                    stateJson,
-                    isChunked: false,
-                    chunkCount: 0,
-                    totalBytes: bytes,
-                    updatedAt: ts,
-                    updatedBy: deviceId
-                });
-                window.peachzCloudBridge?.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(ts)}`);
-            } else {
-                const chunks = splitStringIntoChunks(stateJson, CHUNK_CHAR_LIMIT);
-                const syncBatchId = `${ts}_${Math.random().toString(36).slice(2, 8)}`;
-                for (let i = 0; i < chunks.length; i += 4) {
-                    const slice = chunks.slice(i, i + 4);
-                    await Promise.all(slice.map((chunkData, offset) => {
-                        const idx = i + offset;
-                        const chunkRef = doc(db, 'users', user.uid, 'sync', `studioState_chunk_${idx}`);
-                        return setDoc(chunkRef, {
-                            index: idx,
-                            syncBatchId,
-                            data: chunkData,
-                            updatedAt: ts,
-                            updatedBy: deviceId
-                        });
-                    }));
-                }
-                await setDoc(syncRef, {
-                    stateJson: '',
-                    isChunked: true,
-                    chunkCount: chunks.length,
-                    syncBatchId,
-                    totalBytes: bytes,
-                    updatedAt: ts,
-                    updatedBy: deviceId
-                });
-                window.peachzCloudBridge?.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(ts)} (${chunks.length} ส่วน)`);
+        if (bytes <= SINGLE_DOC_BYTE_LIMIT) {
+            await setDoc(syncRef, {
+                stateJson,
+                isChunked: false,
+                chunkCount: 0,
+                totalBytes: bytes,
+                updatedAt: ts,
+                updatedBy: deviceId
+            });
+            lastSyncedChunkHashes.clear();
+            window.peachzCloudBridge?.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(ts)}`);
+            return;
+        }
+
+        const chunks = splitStringIntoChunks(stateJson, CHUNK_CHAR_LIMIT);
+        const chunkHashes = chunks.map((c) => fnv1aHash(c));
+        const syncBatchId = `${ts}_${Math.random().toString(36).slice(2, 8)}`;
+        const toUpload = [];
+        for (let idx = 0; idx < chunks.length; idx++) {
+            if (forceAllChunks || lastSyncedChunkHashes.get(idx) !== chunkHashes[idx]) {
+                toUpload.push({ idx, data: chunks[idx], hash: chunkHashes[idx] });
             }
-        } catch (err) {
-            console.warn('Firestore sync write failed:', err);
-            if ((err?.code === 'permission-denied' || err?.code === 'failed-precondition') && !firestorePermissionWarned) {
-                firestorePermissionWarned = true;
-                notify('ยังไม่ได้เปิดใช้งาน Firestore หรือยังไม่ได้ตั้งค่า Security Rules ใน Firebase Console');
-            } else {
-                window.peachzCloudBridge?.setSaveStatus('บันทึกในเครื่อง (ซิงค์ไม่สำเร็จ)');
-                if (navigator.onLine) {
-                    notify('ซิงค์ Cloud ไม่สำเร็จ: ' + (err?.message || err?.code || 'Unknown error'));
+        }
+
+        for (let i = 0; i < toUpload.length; i += 3) {
+            const slice = toUpload.slice(i, i + 3);
+            await Promise.all(slice.map((item) => {
+                const chunkRef = doc(db, 'users', user.uid, 'sync', `studioState_chunk_${item.idx}`);
+                return setDoc(chunkRef, {
+                    index: item.idx,
+                    chunkHash: item.hash,
+                    syncBatchId,
+                    data: item.data,
+                    updatedAt: ts,
+                    updatedBy: deviceId
+                });
+            }));
+        }
+
+        await setDoc(syncRef, {
+            stateJson: '',
+            isChunked: true,
+            chunkCount: chunks.length,
+            chunkHashes,
+            syncBatchId,
+            totalBytes: bytes,
+            updatedAt: ts,
+            updatedBy: deviceId
+        });
+
+        lastSyncedChunkHashes.clear();
+        chunkHashes.forEach((h, idx) => lastSyncedChunkHashes.set(idx, h));
+        window.peachzCloudBridge?.setSaveStatus(`ซิงค์ Cloud ${formatTimeHHMM(ts)} (${chunks.length} ส่วน)`);
+    }
+
+    async function pushToCloud(user, stateJson, updatedAt, opts = {}) {
+        if (!user || !stateJson) return;
+        const forceAllChunks = Boolean(opts.forceAllChunks);
+        if (pushInFlight) {
+            queuedPushPayload = {
+                user,
+                stateJson,
+                updatedAt: updatedAt || Date.now(),
+                forceAllChunks: forceAllChunks || Boolean(queuedPushPayload?.forceAllChunks)
+            };
+            return;
+        }
+
+        pushInFlight = true;
+        const ts = updatedAt || Date.now();
+        try {
+            let lastErr = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    await writeCloudPayloadOnce(user, stateJson, ts, forceAllChunks || attempt > 0);
+                    lastErr = null;
+                    break;
+                } catch (err) {
+                    lastErr = err;
+                    const code = err?.code || '';
+                    if (code === 'permission-denied' || code === 'failed-precondition' || attempt === 1) {
+                        break;
+                    }
+                    await new Promise((r) => setTimeout(r, 1500));
                 }
+            }
+            if (lastErr) {
+                console.warn('Firestore sync write failed:', lastErr);
+                if ((lastErr?.code === 'permission-denied' || lastErr?.code === 'failed-precondition') && !firestorePermissionWarned) {
+                    firestorePermissionWarned = true;
+                    notify('ยังไม่ได้เปิดใช้งาน Firestore หรือยังไม่ได้ตั้งค่า Security Rules ใน Firebase Console');
+                } else {
+                    window.peachzCloudBridge?.setSaveStatus('บันทึกในเครื่อง (ซิงค์ไม่สำเร็จ)');
+                    if (navigator.onLine) {
+                        notify('ซิงค์ Cloud ไม่สำเร็จ: ' + (lastErr?.message || lastErr?.code || 'Unknown error'));
+                    }
+                }
+            }
+        } finally {
+            pushInFlight = false;
+            const next = queuedPushPayload;
+            queuedPushPayload = null;
+            if (next && activeUser && activeUser.uid === next.user.uid) {
+                pushToCloud(next.user, next.stateJson, next.updatedAt, { forceAllChunks: next.forceAllChunks });
             }
         }
     }
@@ -7855,9 +7933,10 @@ try {
     function scheduleCloudPush(stateJson, updatedAt) {
         if (!activeUser) return;
         clearTimeout(cloudPushTimer);
+        const delayMs = utf8ByteLength(stateJson) > SINGLE_DOC_BYTE_LIMIT ? 2500 : 1200;
         cloudPushTimer = setTimeout(() => {
             pushToCloud(activeUser, stateJson, updatedAt);
-        }, 900);
+        }, delayMs);
     }
 
     window.addEventListener('peachz:local-saved', (e) => {
@@ -7868,6 +7947,8 @@ try {
     onAuthStateChanged(auth, async (user) => {
         activeUser = null;
         initialSyncDone = false;
+        queuedPushPayload = null;
+        lastSyncedChunkHashes.clear();
         clearTimeout(cloudPushTimer);
         if (unsubscribeSync) {
             unsubscribeSync();
@@ -8055,12 +8136,12 @@ try {
                         }
                     } else {
                         const nowTs = Math.max(local.updatedAt, Date.now());
-                        await pushToCloud(activeUser, local.stateJson, nowTs);
+                        await pushToCloud(activeUser, local.stateJson, nowTs, { forceAllChunks: true });
                         notify('อัปโหลดข้อมูลขึ้น Cloud เรียบร้อยแล้ว');
                     }
                 } else {
                     const nowTs = Math.max(local.updatedAt, Date.now());
-                    await pushToCloud(activeUser, local.stateJson, nowTs);
+                    await pushToCloud(activeUser, local.stateJson, nowTs, { forceAllChunks: true });
                     notify('อัปโหลดข้อมูลขึ้น Cloud เรียบร้อยแล้ว');
                 }
                 userDropdown.classList.add('hidden');
