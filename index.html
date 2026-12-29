@@ -351,6 +351,17 @@
         #novelRichEditor b, #novelRichEditor strong { font-weight: 700; }
         #novelRichEditor i, #novelRichEditor em { font-style: italic; }
         #novelRichEditor u { text-decoration: underline; text-underline-offset: 2px; }
+        #novelRichEditor hr {
+            border: 0;
+            height: 1px;
+            background: #dce5f0;
+            width: 100%;
+            margin: 15px 0;
+            display: block;
+        }
+        [data-theme="dark"] #novelRichEditor hr {
+            background: rgba(255, 166, 94, 0.35);
+        }
         .fmt-btn-active {
             background-color: var(--accent) !important;
             color: #ffffff !important;
@@ -1044,6 +1055,13 @@
                             class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] italic font-serif transition active:scale-95">I</button>
                         <button id="btnFmtUnderline" type="button" onmousedown="event.preventDefault()" title="ขีดเส้นใต้ (Ctrl+U)"
                             class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] underline transition active:scale-95">U</button>
+                        <button id="btnFmtHr" type="button" onmousedown="event.preventDefault()" title="เส้นแนวนอน (แบบเดียวกับ ReadAWrite)"
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path d="M2 9h16v2H2z"></path>
+                            </svg>
+                            <span>เส้นแนวนอน</span>
+                        </button>
                         <button id="btnFmtCleanMaiYamok" type="button" title="เคลียร์ช่องว่างหน้าตัว ๆ (ให้เหลือช่องว่างแค่ด้านหลัง)"
                             class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2420,12 +2438,13 @@ document.addEventListener('DOMContentLoaded', function () {
             };
         }
 
-        const paragraphs = raw.split(/\r?\n/).filter(line => line.trim().length > 0).length;
+        const paragraphs = raw.split(/\r?\n/).filter(line => line.trim().length > 0 && !/^<hr\s*\/?>$/i.test(line.trim())).length;
         const chars = raw.length;
 
+        const wordCountText = raw.replace(/<\/?(?:b|i|u)>|<hr\s*\/?>/gi, ' ');
         const tokens = [];
         if (thaiSegmenter) {
-            for (const seg of thaiSegmenter.segment(raw)) {
+            for (const seg of thaiSegmenter.segment(wordCountText)) {
                 if (!seg.isWordLike) continue;
                 const w = seg.segment.trim();
                 if (!w || w === 'ๆ' || w === 'ฯ') continue;
@@ -2433,7 +2452,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 tokens.push(w);
             }
         } else {
-            const cleaned = raw.replace(/[ๆฯ]/g, ' ');
+            const cleaned = wordCountText.replace(/[ๆฯ]/g, ' ');
             const parts = cleaned.match(/[A-Za-z0-9]+|[\u0E00-\u0E7F]{1,4}/g) || [];
             parts.forEach(p => { if (p.trim()) tokens.push(p.trim()); });
         }
@@ -5719,7 +5738,7 @@ ${wrappedText}`
 
     function replaceTextPreservingRichTags(content, re, rep) {
         return String(content || '')
-            .split(/(<\/?(?:b|i|u)>)/gi)
+            .split(/(<\/?(?:b|i|u)>|<hr\s*\/?>)/gi)
             .map((part, idx) => (idx % 2 === 1 ? part : part.replace(re, rep)))
             .join('');
     }
@@ -6077,7 +6096,9 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
     }
 
     function stripRichInlineTags(text) {
-        return String(text || '').replace(/<\/?(?:b|i|u)>/gi, '');
+        return String(text || '')
+            .replace(/<\/?(?:b|i|u)>/gi, '')
+            .replace(/<hr\s*\/?>/gi, '---');
     }
 
     function rawTextToRichHtml(text) {
@@ -6085,40 +6106,63 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         if (!s) return '';
         return escapeHtml(s)
             .replace(/&lt;(\/?(?:b|i|u))&gt;/gi, '<$1>')
+            .replace(/\r?\n?&lt;hr\s*\/?&gt;\r?\n?/gi, '<hr>')
             .replace(/\r\n|\r|\n/g, '<br>');
     }
 
     function rawTextToClipboardHtml(text) {
         const normalized = String(text || '').replace(/\r\n|\r/g, '\n');
-        // In HTML editors like ReadAWrite, each <p> already creates a paragraph break.
-        // Convert single blank-line separators (\n\n) into direct <p>...</p> boundaries
-        // so pasting doesn't double the spacing.
+        // In ReadAWrite's CKEditor 5, each <p> creates a paragraph break,
+        // <strong> represents bold, and <hr> represents horizontal line.
         const blocks = normalized.split(/\n{2,}/);
-        return blocks.map(block => {
+        const out = [];
+        blocks.forEach(block => {
             const lines = block.split('\n');
-            const inner = lines.map(line => {
-                if (!line) return '<br>';
-                return escapeHtml(line)
-                    .replace(/&lt;b&gt;/gi, '<strong style="font-weight:700;">')
-                    .replace(/&lt;\/b&gt;/gi, '</strong>')
-                    .replace(/&lt;i&gt;/gi, '<em style="font-style:italic;">')
-                    .replace(/&lt;\/i&gt;/gi, '</em>')
-                    .replace(/&lt;u&gt;/gi, '<u style="text-decoration:underline;">')
-                    .replace(/&lt;\/u&gt;/gi, '</u>');
-            }).join('<br>');
-            return `<p>${inner || '<br>'}</p>`;
-        }).join('');
+            let pLines = [];
+            const flushPara = () => {
+                if (!pLines.length) return;
+                const inner = pLines.map(line => {
+                    if (!line) return '<br>';
+                    return escapeHtml(line)
+                        .replace(/&lt;b&gt;/gi, '<strong>')
+                        .replace(/&lt;\/b&gt;/gi, '</strong>')
+                        .replace(/&lt;i&gt;/gi, '<em>')
+                        .replace(/&lt;\/i&gt;/gi, '</em>')
+                        .replace(/&lt;u&gt;/gi, '<u>')
+                        .replace(/&lt;\/u&gt;/gi, '</u>');
+                }).join('<br>');
+                out.push(`<p>${inner || '<br>'}</p>`);
+                pLines = [];
+            };
+            lines.forEach(line => {
+                if (/^\s*<hr\s*\/?>\s*$/i.test(line)) {
+                    flushPara();
+                    out.push('<hr>');
+                } else if (/<hr\s*\/?>/i.test(line)) {
+                    const parts = line.split(/<hr\s*\/?>/gi);
+                    parts.forEach((part, idx) => {
+                        if (idx > 0) {
+                            flushPara();
+                            out.push('<hr>');
+                        }
+                        if (part) pLines.push(part);
+                    });
+                } else {
+                    pLines.push(line);
+                }
+            });
+            flushPara();
+        });
+        return out.join('');
     }
 
     function copyContentToClipboard(scope) {
         const rawText = buildPlainText(scope);
         if (!rawText.trim()) { showToast('ไม่มีข้อความให้คัดลอก'); return; }
         const plainText = stripRichInlineTags(rawText);
-        const hasRichTags = /<\/?(?:b|i|u)>/i.test(rawText);
+        const hasRichTags = /<\/?(?:b|i|u)>|<hr\s*\/?>/i.test(rawText);
 
-        if (hasRichTags) {
-            const htmlBody = rawTextToClipboardHtml(rawText);
-            let copiedNative = false;
+        const fallbackNativeRichCopy = (htmlBody) => {
             try {
                 const holder = document.createElement('div');
                 holder.contentEditable = 'true';
@@ -6134,18 +6178,17 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 const sel = window.getSelection();
                 sel.removeAllRanges();
                 sel.addRange(range);
-                copiedNative = document.execCommand('copy');
+                const ok = document.execCommand('copy');
                 sel.removeAllRanges();
                 document.body.removeChild(holder);
+                return ok;
             } catch (_) {
-                copiedNative = false;
+                return false;
             }
+        };
 
-            if (copiedNative) {
-                showToast('คัดลอกเนื้อหา (พร้อมตัวหนา/เอียง/ขีดเส้นใต้) แล้ว');
-                return;
-            }
-
+        if (hasRichTags) {
+            const htmlBody = rawTextToClipboardHtml(rawText);
             if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
                 const htmlText = `<html><body><!--StartFragment-->${htmlBody}<!--EndFragment--></body></html>`;
                 const item = new ClipboardItem({
@@ -6153,12 +6196,21 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     'text/plain': new Blob([plainText], { type: 'text/plain' })
                 });
                 navigator.clipboard.write([item])
-                    .then(() => showToast('คัดลอกเนื้อหา (พร้อมตัวหนา/เอียง/ขีดเส้นใต้) แล้ว'))
+                    .then(() => showToast('คัดลอกเนื้อหา (พร้อมตัวหนา/เอียง/ขีดเส้นใต้/เส้นแนวนอน) แล้ว'))
                     .catch(() => {
-                        navigator.clipboard.writeText(plainText)
-                            .then(() => showToast('คัดลอกเนื้อหาลงคลิปบอร์ดแล้ว'))
-                            .catch(() => showToast('ไม่สามารถคัดลอกได้ กรุณาเลือกข้อความด้วยตนเอง'));
+                        if (fallbackNativeRichCopy(htmlBody)) {
+                            showToast('คัดลอกเนื้อหา (พร้อมตัวหนา/เอียง/ขีดเส้นใต้/เส้นแนวนอน) แล้ว');
+                        } else {
+                            navigator.clipboard.writeText(plainText)
+                                .then(() => showToast('คัดลอกเนื้อหาลงคลิปบอร์ดแล้ว'))
+                                .catch(() => showToast('ไม่สามารถคัดลอกได้ กรุณาเลือกข้อความด้วยตนเอง'));
+                        }
                     });
+                return;
+            }
+
+            if (fallbackNativeRichCopy(htmlBody)) {
+                showToast('คัดลอกเนื้อหา (พร้อมตัวหนา/เอียง/ขีดเส้นใต้/เส้นแนวนอน) แล้ว');
                 return;
             }
         }
@@ -7075,6 +7127,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             const btnFmtBold = document.getElementById('btnFmtBold');
             const btnFmtItalic = document.getElementById('btnFmtItalic');
             const btnFmtUnderline = document.getElementById('btnFmtUnderline');
+            const btnFmtHr = document.getElementById('btnFmtHr');
             const btnFmtCleanMaiYamok = document.getElementById('btnFmtCleanMaiYamok');
 
             const richDomToRawText = (root) => {
@@ -7086,6 +7139,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     const tag = node.tagName.toLowerCase();
                     if (tag === 'style' || tag === 'script' || tag === 'noscript' || tag === 'template' || tag === 'head' || tag === 'meta' || tag === 'link') return '';
                     if (tag === 'br') return '\n';
+                    if (tag === 'hr') return (node.previousSibling ? '\n' : '') + '<hr>' + (node.nextSibling ? '\n' : '');
                     if (tag === 'div' || tag === 'p') {
                         const isEmptyBlock =
                             node.childNodes.length === 0 ||
@@ -7206,7 +7260,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     pushUndoSnapshot(el.novelEditor.value);
 
                     const frag = document.createDocumentFragment();
-                    if (html && /<(?:b|strong|i|em|u)\b/i.test(html)) {
+                    if (html && /<(?:b|strong|i|em|u|hr)\b/i.test(html)) {
                         const tmp = document.createElement('div');
                         tmp.innerHTML = html;
                         const cleanRaw = richDomToRawText(tmp);
@@ -7266,9 +7320,48 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 showToast('เคลียร์ช่องว่างหน้าตัว "ๆ" เรียบร้อย');
             };
 
+            const insertHorizontalLine = () => {
+                if (!getActiveChapter()) { showToast('ยังไม่มีนิยาย'); return; }
+                if (!richEl) return;
+                const scrollContainer = richEl.closest('.overflow-y-auto') || document.documentElement;
+                const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : window.scrollY;
+                richEl.focus({ preventScroll: true });
+                pushUndoSnapshot(el.novelEditor.value);
+
+                const sel = window.getSelection();
+                let range = null;
+                if (sel && sel.rangeCount > 0 && richEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+                    range = sel.getRangeAt(0);
+                } else {
+                    range = document.createRange();
+                    range.selectNodeContents(richEl);
+                    range.collapse(false);
+                }
+                range.deleteContents();
+                const hrEl = document.createElement('hr');
+                const afterNode = document.createTextNode('');
+                const frag = document.createDocumentFragment();
+                frag.appendChild(hrEl);
+                frag.appendChild(afterNode);
+                range.insertNode(frag);
+
+                if (sel) {
+                    const afterRange = document.createRange();
+                    afterRange.setStart(afterNode, 0);
+                    afterRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(afterRange);
+                }
+
+                syncRichToTextarea(false);
+                updateFmtButtonStates();
+                if (scrollContainer) scrollContainer.scrollTop = savedScrollTop;
+            };
+
             if (btnFmtBold) btnFmtBold.addEventListener('click', () => applyRichCommand('bold'));
             if (btnFmtItalic) btnFmtItalic.addEventListener('click', () => applyRichCommand('italic'));
             if (btnFmtUnderline) btnFmtUnderline.addEventListener('click', () => applyRichCommand('underline'));
+            if (btnFmtHr) btnFmtHr.addEventListener('click', insertHorizontalLine);
             if (btnFmtCleanMaiYamok) btnFmtCleanMaiYamok.addEventListener('click', cleanSpacesBeforeMaiYamok);
         }
         if (el.radarPunctuationList) {
