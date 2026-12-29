@@ -2396,10 +2396,28 @@ document.addEventListener('DOMContentLoaded', function () {
     // =========================================================================
     // 7. THAI WORD COUNTER & ~RAW ESTIMATE ENGINE
     // =========================================================================
+    const thaiAnalyzeCache = new Map();
+    const THAI_ANALYZE_CACHE_MAX = 100;
+
     function analyzeThaiText(text) {
         const raw = String(text || '');
         if (!raw.trim()) {
             return { words: 0, compoundMergedWords: 0, rawWords: 0, paragraphs: 0, chars: 0, pagesA5: '0.0' };
+        }
+
+        const cal = (state && typeof state.rawCalibration === 'number') ? state.rawCalibration : 0.96;
+        let cached = thaiAnalyzeCache.get(raw);
+        if (cached) {
+            thaiAnalyzeCache.delete(raw);
+            thaiAnalyzeCache.set(raw, cached);
+            return {
+                words: cached.words,
+                compoundMergedWords: cached.compoundMergedWords,
+                rawWords: Math.round(cached.compoundMergedWords * cal),
+                paragraphs: cached.paragraphs,
+                chars: cached.chars,
+                pagesA5: cached.pagesA5
+            };
         }
 
         const paragraphs = raw.split(/\r?\n/).filter(line => line.trim().length > 0).length;
@@ -2433,10 +2451,15 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        const cal = (state && typeof state.rawCalibration === 'number') ? state.rawCalibration : 0.96;
-        const rawWords = Math.round(merged * cal);
         const pagesA5 = (words / 280).toFixed(1);
+        cached = { words, compoundMergedWords: merged, paragraphs, chars, pagesA5 };
+        if (thaiAnalyzeCache.size >= THAI_ANALYZE_CACHE_MAX) {
+            const oldestKey = thaiAnalyzeCache.keys().next().value;
+            thaiAnalyzeCache.delete(oldestKey);
+        }
+        thaiAnalyzeCache.set(raw, cached);
 
+        const rawWords = Math.round(merged * cal);
         return { words, compoundMergedWords: merged, rawWords, paragraphs, chars, pagesA5 };
     }
 
@@ -3604,7 +3627,7 @@ ${wrappedText}`
             window.dispatchEvent(new CustomEvent('peachz:local-saved', {
                 detail: { stateJson: cloudJson, updatedAt: nowMs }
             }));
-        }, 350);
+        }, 600);
     }
 
     function getActiveNovel() {
@@ -3840,7 +3863,7 @@ ${wrappedText}`
         statsTimer = setTimeout(() => {
             updateStatsUI();
             renderChapterList();
-        }, 150);
+        }, 350);
     }
 
     function updateStatsUI() {
@@ -7061,6 +7084,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     }
                     if (node.nodeType !== Node.ELEMENT_NODE) return '';
                     const tag = node.tagName.toLowerCase();
+                    if (tag === 'style' || tag === 'script' || tag === 'noscript' || tag === 'template' || tag === 'head' || tag === 'meta' || tag === 'link') return '';
                     if (tag === 'br') return '\n';
                     if (tag === 'div' || tag === 'p') {
                         const isEmptyBlock =
@@ -7177,15 +7201,52 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     e.preventDefault();
                     const html = e.clipboardData?.getData('text/html');
                     const text = e.clipboardData?.getData('text/plain') || '';
+                    if (!text && !html) return;
+
+                    pushUndoSnapshot(el.novelEditor.value);
+
+                    const frag = document.createDocumentFragment();
                     if (html && /<(?:b|strong|i|em|u)\b/i.test(html)) {
                         const tmp = document.createElement('div');
                         tmp.innerHTML = html;
                         const cleanRaw = richDomToRawText(tmp);
-                        document.execCommand('insertHTML', false, rawTextToRichHtml(cleanRaw));
+                        const tpl = document.createElement('template');
+                        tpl.innerHTML = rawTextToRichHtml(cleanRaw);
+                        frag.appendChild(tpl.content);
                     } else {
-                        document.execCommand('insertText', false, text);
+                        const lines = text.replace(/\r\n|\r/g, '\n').split('\n');
+                        for (let i = 0; i < lines.length; i++) {
+                            if (i > 0) frag.appendChild(document.createElement('br'));
+                            if (lines[i]) frag.appendChild(document.createTextNode(lines[i]));
+                        }
                     }
-                    syncRichToTextarea(true);
+
+                    const lastNode = frag.lastChild;
+                    const sel = window.getSelection();
+                    let range = null;
+                    if (sel && sel.rangeCount > 0 && richEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+                        range = sel.getRangeAt(0);
+                    } else {
+                        range = document.createRange();
+                        range.selectNodeContents(richEl);
+                        range.collapse(false);
+                    }
+                    range.deleteContents();
+                    range.insertNode(frag);
+                    if (sel) {
+                        const afterRange = document.createRange();
+                        if (lastNode) {
+                            afterRange.setStartAfter(lastNode);
+                        } else {
+                            afterRange.setStart(range.startContainer, range.startOffset);
+                        }
+                        afterRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(afterRange);
+                    }
+
+                    syncRichToTextarea(false);
+                    updateFmtButtonStates();
                 });
             }
 
