@@ -329,6 +329,35 @@
             border: 1px solid var(--raw-border);
         }
 
+        @font-face {
+            font-family: 'MebCloudLoop';
+            src: url('https://1146890965.rsc.cdn77.org/web/newux/dist/assets/fonts/MebCloudLoop/MEBCloudLoop.woff2') format('woff2');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'MebCloudLoop';
+            src: url('https://1146890965.rsc.cdn77.org/web/newux/dist/assets/fonts/MebCloudLoop/MEBCloudLoop-Italic.woff2') format('woff2');
+            font-weight: 400;
+            font-style: italic;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'MebCloudLoop';
+            src: url('https://1146890965.rsc.cdn77.org/web/newux/dist/assets/fonts/MebCloudLoop/MEBCloudLoop-Bold.woff2') format('woff2');
+            font-weight: 700;
+            font-style: normal;
+            font-display: swap;
+        }
+        @font-face {
+            font-family: 'MebCloudLoop';
+            src: url('https://1146890965.rsc.cdn77.org/web/newux/dist/assets/fonts/MebCloudLoop/MEBCloudLoop-BoldItalic.woff2') format('woff2');
+            font-weight: 700;
+            font-style: italic;
+            font-display: swap;
+        }
+        .font-meb-cloud { font-family: 'MebCloudLoop', 'Sarabun', 'Noto Sans Thai', 'Tahoma', sans-serif; }
         .font-sarabun { font-family: 'Sarabun', 'Noto Sans Thai', 'Tahoma', sans-serif; }
         .font-cordia { font-family: 'Cordia New', 'Angsana New', 'Sarabun', 'Tahoma', sans-serif; }
         .font-noto-serif { font-family: 'Noto Serif Thai', 'Sarabun', 'Georgia', serif; }
@@ -1141,6 +1170,15 @@
                             class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-[11px] font-medium">
                             <span id="lineHeightBadge">1.8x</span>
                         </button>
+
+                        <select id="editorFontSelect" title="เปลี่ยนฟอนต์ช่องเขียน"
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft text-main text-[11px] font-medium focus:outline-none cursor-pointer">
+                            <option value="font-meb-cloud">MEB Cloud Loop (ReadAWrite)</option>
+                            <option value="font-sarabun">Sarabun</option>
+                            <option value="font-noto-serif">Noto Serif Thai</option>
+                            <option value="font-cordia">Cordia New</option>
+                            <option value="font-prompt">Prompt</option>
+                        </select>
                     </div>
                 </div>
             </div>
@@ -1599,6 +1637,7 @@
                     </div>
 
                     <select id="previewFontSelect" class="px-2.5 py-1.5 rounded-xl bg-surface-variant text-main focus:outline-none">
+                        <option value="font-meb-cloud">MEB Cloud Loop (ReadAWrite)</option>
                         <option value="font-sarabun">Sarabun</option>
                         <option value="font-cordia">Cordia New</option>
                         <option value="font-prompt">Prompt</option>
@@ -2058,7 +2097,7 @@ document.addEventListener('DOMContentLoaded', function () {
         rawCalibration: 0.96,
         aiModel: 'gemini-2.5-flash',
         aiThinkingLevel: 'auto',
-        editorSettings: { fontSize: 18, lineHeight: 1.8 },
+        editorSettings: { fontSize: 18, lineHeight: 1.8, fontFamily: 'font-meb-cloud' },
         previewSettings: {
             scope: 'current',
             font: 'font-sarabun',
@@ -3829,13 +3868,33 @@ ${wrappedText}`
     function applyEditorTypography() {
         const fs = state.editorSettings.fontSize || 18;
         const lh = state.editorSettings.lineHeight || 1.8;
+        const ff = state.editorSettings.fontFamily || 'font-meb-cloud';
+        const fontClasses = ['font-meb-cloud', 'font-sarabun', 'font-cordia', 'font-prompt', 'font-noto-serif'];
+        const applyFontClass = (node) => {
+            if (!node) return;
+            node.classList.remove(...fontClasses);
+            node.classList.add(ff);
+        };
+
         el.novelEditor.style.fontSize = fs + 'px';
         el.novelEditor.style.lineHeight = String(lh);
+        applyFontClass(el.novelEditor);
+
         const richEl = document.getElementById('novelRichEditor');
         if (richEl) {
             richEl.style.fontSize = fs + 'px';
             richEl.style.lineHeight = String(lh);
+            applyFontClass(richEl);
         }
+        applyFontClass(el.editorHighlightBackdrop);
+        applyFontClass(el.editorChapterTitleInput);
+        applyFontClass(document.getElementById('focusRefTextarea'));
+
+        const editorFontSelect = document.getElementById('editorFontSelect');
+        if (editorFontSelect && editorFontSelect.value !== ff) {
+            editorFontSelect.value = ff;
+        }
+
         el.fontSizeBadge.textContent = String(fs);
         el.lineHeightBadge.textContent = lh + 'x';
         if (typeof syncRadarBackdropMetrics === 'function') syncRadarBackdropMetrics();
@@ -6657,6 +6716,14 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             applyEditorTypography();
             scheduleAutoSave();
         });
+        const editorFontSelect = document.getElementById('editorFontSelect');
+        if (editorFontSelect) {
+            editorFontSelect.addEventListener('change', () => {
+                state.editorSettings.fontFamily = editorFontSelect.value || 'font-meb-cloud';
+                applyEditorTypography();
+                scheduleAutoSave();
+            });
+        }
 
         const openFindBarWithSelection = (focusReplace = false) => {
             const richEl = document.getElementById('novelRichEditor');
