@@ -521,6 +521,74 @@
         #focusRefPanel.ref-dark #focusRefTextarea::placeholder {
             color: #7c7494 !important;
         }
+        #focusRefPanel.ref-dark #focusRefDiffView {
+            background-color: #0b0a12 !important;
+            color: #f1edf9 !important;
+            border-color: #2c2740 !important;
+        }
+        .ref-diff-btn-active {
+            background-color: var(--accent) !important;
+            color: #ffffff !important;
+        }
+        .ref-diff-para {
+            padding: 8px 10px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+            cursor: pointer;
+        }
+        .ref-diff-para-same {
+            opacity: 0.72;
+        }
+        .ref-diff-para-changed {
+            background-color: rgba(16, 185, 129, 0.06);
+            border-color: rgba(16, 185, 129, 0.22);
+        }
+        .ref-diff-para-added {
+            background-color: rgba(14, 165, 233, 0.08);
+            border-color: rgba(14, 165, 233, 0.28);
+        }
+        .ref-diff-para-focused {
+            border-color: #10b981 !important;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+        }
+        .ref-diff-add {
+            background-color: rgba(16, 185, 129, 0.24);
+            border-bottom: 2px solid #10b981;
+            border-radius: 4px;
+            padding: 0 2px;
+            cursor: grab;
+            transition: background-color 0.12s, box-shadow 0.12s;
+        }
+        .ref-diff-add:active {
+            cursor: grabbing;
+        }
+        #focusRefPanel.ref-dark .ref-diff-add {
+            background-color: rgba(16, 185, 129, 0.34);
+            color: #d1fae5;
+        }
+        .ref-diff-add-active {
+            box-shadow: 0 0 0 2px #10b981;
+            background-color: rgba(16, 185, 129, 0.42) !important;
+        }
+        .ref-drop-target {
+            outline: 2px dashed #10b981;
+            outline-offset: 4px;
+            border-radius: 12px;
+        }
+        @keyframes refSyncFlash {
+            0% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+        .ref-sync-flash-overlay {
+            position: fixed;
+            pointer-events: none;
+            z-index: 60;
+            border-radius: 8px;
+            background-color: rgba(16, 185, 129, 0.24);
+            border: 2px solid rgba(16, 185, 129, 0.85);
+            animation: refSyncFlash 0.95s ease-out forwards;
+        }
         #focusRefResizeHandle {
             position: absolute;
             left: 0;
@@ -1382,6 +1450,10 @@
                             <span class="text-sm font-bold text-main truncate">📋 ช่องข้อมูลเทียบ</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
+                            <button id="btnFocusRefDiff" type="button" title="สลับโหมดเทียบความต่างกับช่องหลัก (ไฮไลท์ส่วนที่เพิ่ม/เปลี่ยน + ลากไปวางได้)"
+                                class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition">
+                                🔍 Diff
+                            </button>
                             <button id="btnFocusRefPaste" type="button" title="วางข้อความจากคลิปบอร์ด"
                                 class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition">
                                 วาง
@@ -1408,6 +1480,21 @@
                             </button>
                         </div>
                     </div>
+                    <div id="focusRefDiffToolbar" class="hidden flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2 border-b border-theme text-[11px]">
+                        <span id="focusRefDiffSummary" class="font-semibold text-main">0 จุดต่าง</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button id="btnFocusRefDiffPrev" type="button" title="จุดต่างก่อนหน้า"
+                                class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-bold transition">‹</button>
+                            <button id="btnFocusRefDiffNext" type="button" title="จุดต่างถัดไป"
+                                class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-bold transition">›</button>
+                            <button id="btnFocusRefDiffFilter" type="button" title="แสดงเฉพาะย่อหน้าที่มีจุดต่าง"
+                                class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-semibold transition">เฉพาะที่ต่าง</button>
+                            <button id="btnFocusRefDiffRefresh" type="button" title="สแกนเทียบใหม่"
+                                class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-semibold transition">↻</button>
+                        </div>
+                    </div>
+                    <div id="focusRefDiffView"
+                        class="hidden w-full flex-1 min-h-0 overflow-y-auto bg-editor rounded-2xl border border-theme p-3 font-sarabun text-sm text-main leading-relaxed space-y-2.5"></div>
                     <textarea id="focusRefTextarea"
                         placeholder="วางต้นฉบับ, ข้อมูลตัวละคร, โครงเรื่อง หรือโน้ตที่ต้องการดูเทียบระหว่างเขียน..."
                         spellcheck="false"
@@ -4014,6 +4101,7 @@ ${wrappedText}`
         applyFontClass(el.editorHighlightBackdrop);
         applyFontClass(el.editorChapterTitleInput);
         applyFontClass(document.getElementById('focusRefTextarea'));
+        applyFontClass(document.getElementById('focusRefDiffView'));
 
         const editorFontSelect = document.getElementById('editorFontSelect');
         if (editorFontSelect && editorFontSelect.value !== ff) {
@@ -7502,6 +7590,9 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     if (!txt) { showToast('ไม่มีข้อความในคลิปบอร์ด'); return; }
                     focusRefTextarea.value = txt;
                     try { localStorage.setItem('peachz_focus_ref_note', txt); } catch (_) {}
+                    if (typeof focusRefDiffMode !== 'undefined' && focusRefDiffMode && typeof renderFocusRefDiff === 'function') {
+                        renderFocusRefDiff({ preserveScroll: false });
+                    }
                     showToast('วางข้อความลงช่องเทียบแล้ว');
                 } catch (_) {
                     focusRefTextarea.focus();
@@ -7528,7 +7619,552 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 if (!focusRefTextarea.value) return;
                 focusRefTextarea.value = '';
                 try { localStorage.removeItem('peachz_focus_ref_note'); } catch (_) {}
+                if (typeof setFocusRefDiffMode === 'function' && focusRefDiffMode) {
+                    setFocusRefDiffMode(false);
+                }
                 showToast('ล้างข้อความในช่องเทียบแล้ว');
+            });
+        }
+
+        // =====================================================================
+        // FOCUS REF PANEL: SMART PARAGRAPH DIFF, SYNC SCROLL & DRAG-DROP
+        // =====================================================================
+        const btnFocusRefDiff = document.getElementById('btnFocusRefDiff');
+        const focusRefDiffToolbar = document.getElementById('focusRefDiffToolbar');
+        const focusRefDiffSummary = document.getElementById('focusRefDiffSummary');
+        const btnFocusRefDiffPrev = document.getElementById('btnFocusRefDiffPrev');
+        const btnFocusRefDiffNext = document.getElementById('btnFocusRefDiffNext');
+        const btnFocusRefDiffFilter = document.getElementById('btnFocusRefDiffFilter');
+        const btnFocusRefDiffRefresh = document.getElementById('btnFocusRefDiffRefresh');
+        const focusRefDiffView = document.getElementById('focusRefDiffView');
+
+        let focusRefDiffMode = false;
+        let focusRefDiffOnlyChanged = false;
+        let focusRefDiffState = { mainParas: [], refItems: [], diffCount: 0, activeDiffIdx: -1 };
+        const thDiffSegmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
+            ? new Intl.Segmenter('th', { granularity: 'word' })
+            : null;
+
+        function tokenizeForDiff(text) {
+            const s = String(text || '');
+            if (!s) return [];
+            if (thDiffSegmenter) {
+                const out = [];
+                for (const seg of thDiffSegmenter.segment(s)) {
+                    if (seg.segment) out.push(seg.segment);
+                }
+                return out;
+            }
+            return s.match(/\s+|[^\s\u0E00-\u0E7F]+|[\u0E00-\u0E7F]{1,4}/g) || [];
+        }
+
+        function stripRichTagsForDiff(raw) {
+            return String(raw || '')
+                .replace(/<\/?(?:b|i|u)>/gi, '')
+                .replace(/<hr\s*\/?>/gi, '');
+        }
+
+        function parseParagraphsWithOffsets(rawText) {
+            const src = String(rawText || '');
+            const paras = [];
+            const re = /[^\n]+/g;
+            let m;
+            let plainCursor = 0;
+            let lastRawEnd = 0;
+            while ((m = re.exec(src)) !== null) {
+                const gap = src.slice(lastRawEnd, m.index);
+                plainCursor += stripRichTagsForDiff(gap).length;
+                const raw = m[0];
+                const plain = stripRichTagsForDiff(raw);
+                const plainStartOffset = plainCursor;
+                const plainEndOffset = plainStartOffset + plain.length;
+                plainCursor = plainEndOffset;
+                lastRawEnd = m.index + raw.length;
+                if (plain.trim()) {
+                    paras.push({
+                        raw,
+                        plain,
+                        startOffset: m.index,
+                        endOffset: m.index + raw.length,
+                        plainStartOffset,
+                        plainEndOffset
+                    });
+                }
+            }
+            return paras;
+        }
+
+        function buildParaTokenSet(plain) {
+            const tokens = tokenizeForDiff(plain).map(t => t.trim()).filter(Boolean);
+            if (tokens.length >= 4) return new Set(tokens);
+            const clean = plain.replace(/\s+/g, '');
+            const set = new Set(tokens);
+            for (let i = 0; i < clean.length - 1; i++) {
+                set.add(clean.slice(i, i + 2));
+            }
+            return set;
+        }
+
+        function diceSimilarity(setA, setB) {
+            if (!setA.size || !setB.size) return 0;
+            let inter = 0;
+            const [small, large] = setA.size <= setB.size ? [setA, setB] : [setB, setA];
+            for (const x of small) {
+                if (large.has(x)) inter++;
+            }
+            return (2 * inter) / (setA.size + setB.size);
+        }
+
+        function diffTokensAdded(mainPlain, refPlain) {
+            const a = tokenizeForDiff(mainPlain);
+            const b = tokenizeForDiff(refPlain);
+            const n = a.length;
+            const m = b.length;
+            if (m === 0) return [];
+            if (n === 0) return [{ added: true, text: refPlain }];
+
+            let flags;
+            if (n * m <= 250000) {
+                const stride = m + 1;
+                const dp = new Uint16Array((n + 1) * stride);
+                for (let i = n - 1; i >= 0; i--) {
+                    const rowOff = i * stride;
+                    const nextOff = (i + 1) * stride;
+                    for (let j = m - 1; j >= 0; j--) {
+                        if (a[i] === b[j]) {
+                            dp[rowOff + j] = dp[nextOff + j + 1] + 1;
+                        } else {
+                            const down = dp[nextOff + j];
+                            const right = dp[rowOff + j + 1];
+                            dp[rowOff + j] = down >= right ? down : right;
+                        }
+                    }
+                }
+                flags = new Uint8Array(m);
+                let i = 0, j = 0;
+                while (i < n && j < m) {
+                    if (a[i] === b[j]) {
+                        flags[j] = 0;
+                        i++;
+                        j++;
+                    } else if (dp[(i + 1) * stride + j] >= dp[i * stride + j + 1]) {
+                        i++;
+                    } else {
+                        flags[j] = 1;
+                        j++;
+                    }
+                }
+                while (j < m) {
+                    flags[j] = 1;
+                    j++;
+                }
+            } else {
+                const aSet = new Set(a.map(t => t.trim()).filter(Boolean));
+                flags = new Uint8Array(m);
+                for (let j = 0; j < m; j++) {
+                    const tk = b[j].trim();
+                    flags[j] = tk && !aSet.has(tk) ? 1 : 0;
+                }
+            }
+
+            // Bridge single whitespace tokens between two added tokens so phrases stay continuous
+            for (let j = 1; j < m - 1; j++) {
+                if (flags[j] === 0 && /^\s+$/.test(b[j]) && flags[j - 1] === 1 && flags[j + 1] === 1) {
+                    flags[j] = 1;
+                }
+            }
+
+            const segments = [];
+            let curAdded = flags[0] === 1;
+            let buf = b[0];
+            for (let j = 1; j < m; j++) {
+                const isAdd = flags[j] === 1;
+                if (isAdd === curAdded) {
+                    buf += b[j];
+                } else {
+                    segments.push({ added: curAdded, text: buf });
+                    curAdded = isAdd;
+                    buf = b[j];
+                }
+            }
+            segments.push({ added: curAdded, text: buf });
+            return segments.filter(seg => seg.text.length > 0);
+        }
+
+        function alignRefToMain(mainText, refText) {
+            const mainParas = parseParagraphsWithOffsets(mainText);
+            const refParas = parseParagraphsWithOffsets(refText);
+            const mainSets = mainParas.map(p => buildParaTokenSet(p.plain));
+            const usedMain = new Set();
+            let lastMatchedMainIdx = -1;
+            const refItems = [];
+            let diffCount = 0;
+
+            for (let rIdx = 0; rIdx < refParas.length; rIdx++) {
+                const rp = refParas[rIdx];
+                const rSet = buildParaTokenSet(rp.plain);
+                let bestIdx = -1;
+                let bestScore = 0;
+
+                for (let mIdx = 0; mIdx < mainParas.length; mIdx++) {
+                    let score = diceSimilarity(rSet, mainSets[mIdx]);
+                    if (score < 0.25) continue;
+                    if (mIdx === lastMatchedMainIdx + 1) score += 0.05;
+                    if (!usedMain.has(mIdx)) score += 0.02;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestIdx = mIdx;
+                    }
+                }
+
+                if (bestIdx >= 0 && bestScore >= 0.30) {
+                    usedMain.add(bestIdx);
+                    lastMatchedMainIdx = bestIdx;
+                    const mp = mainParas[bestIdx];
+                    if (rp.plain.trim() === mp.plain.trim()) {
+                        refItems.push({ refPara: rp, mainIdx: bestIdx, status: 'same', segments: [{ added: false, text: rp.plain }], paraDiffCount: 0 });
+                    } else {
+                        const segments = diffTokensAdded(mp.plain, rp.plain);
+                        const paraDiffCount = segments.filter(s => s.added && s.text.trim()).length;
+                        if (paraDiffCount === 0) {
+                            refItems.push({ refPara: rp, mainIdx: bestIdx, status: 'same', segments: [{ added: false, text: rp.plain }], paraDiffCount: 0 });
+                        } else {
+                            diffCount += paraDiffCount;
+                            refItems.push({ refPara: rp, mainIdx: bestIdx, status: 'changed', segments, paraDiffCount });
+                        }
+                    }
+                } else {
+                    diffCount += 1;
+                    refItems.push({ refPara: rp, mainIdx: -1, status: 'added', segments: [{ added: true, text: rp.plain }], paraDiffCount: 1 });
+                }
+            }
+
+            return { mainParas, refItems, diffCount };
+        }
+
+        function scrollMainEditorToPara(mainPara) {
+            if (!mainPara) return;
+            const richEl = document.getElementById('novelRichEditor');
+            if (!richEl) return;
+            const scrollContainer = richEl.closest('.overflow-y-auto') || document.documentElement;
+            if (!scrollContainer) return;
+
+            let targetRange = null;
+            const walker = document.createTreeWalker(richEl, NodeFilter.SHOW_TEXT, null);
+            let node;
+            let acc = 0;
+            while ((node = walker.nextNode())) {
+                const len = node.nodeValue.length;
+                if (acc + len > mainPara.plainStartOffset) {
+                    const startInNode = Math.max(0, mainPara.plainStartOffset - acc);
+                    const endInNode = Math.min(len, startInNode + Math.min(40, Math.max(8, mainPara.plain.length)));
+                    targetRange = document.createRange();
+                    targetRange.setStart(node, startInNode);
+                    targetRange.setEnd(node, Math.max(startInNode, endInNode));
+                    break;
+                }
+                acc += len;
+            }
+
+            if (!targetRange) return;
+            const rect = targetRange.getBoundingClientRect();
+            const containerRect = scrollContainer.getBoundingClientRect();
+            const desiredTop = containerRect.top + containerRect.height * 0.28;
+            const delta = rect.top - desiredTop;
+            if (Math.abs(delta) > 12) {
+                scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
+            }
+
+            setTimeout(() => {
+                try {
+                    const r2 = targetRange.getBoundingClientRect();
+                    if (!r2.width && !r2.height) return;
+                    const overlay = document.createElement('div');
+                    overlay.className = 'ref-sync-flash-overlay';
+                    overlay.style.left = Math.max(8, r2.left - 6) + 'px';
+                    overlay.style.top = Math.max(8, r2.top - 4) + 'px';
+                    overlay.style.width = Math.min(window.innerWidth - 24, Math.max(120, r2.width + 16)) + 'px';
+                    overlay.style.height = Math.max(24, r2.height + 8) + 'px';
+                    document.body.appendChild(overlay);
+                    setTimeout(() => overlay.remove(), 980);
+                } catch (_) {}
+            }, 180);
+        }
+
+        function renderFocusRefDiff({ preserveScroll = true } = {}) {
+            if (!focusRefDiffView || !focusRefTextarea) return;
+            const prevScroll = preserveScroll ? focusRefDiffView.scrollTop : 0;
+            const mainText = el.novelEditor ? (el.novelEditor.value || '') : '';
+            const refText = focusRefTextarea.value || '';
+
+            if (!refText.trim()) {
+                focusRefDiffState = { mainParas: [], refItems: [], diffCount: 0, activeDiffIdx: -1 };
+                if (focusRefDiffSummary) focusRefDiffSummary.textContent = 'ยังไม่มีข้อความเทียบ';
+                focusRefDiffView.innerHTML = '<div class="text-xs text-sub text-center py-8">วางข้อความในช่องเทียบเพื่อสแกนความต่างกับช่องหลัก</div>';
+                return;
+            }
+
+            const result = alignRefToMain(mainText, refText);
+            focusRefDiffState = {
+                mainParas: result.mainParas,
+                refItems: result.refItems,
+                diffCount: result.diffCount,
+                activeDiffIdx: -1
+            };
+
+            const changedParasCount = result.refItems.filter(it => it.status !== 'same').length;
+            if (focusRefDiffSummary) {
+                focusRefDiffSummary.textContent = result.diffCount > 0
+                    ? `พบ ${result.diffCount} จุดต่าง (${changedParasCount} ย่อหน้า)`
+                    : 'เนื้อหาตรงกันทุกจุด ✓';
+            }
+
+            let globalDiffIdx = 0;
+            const htmlParts = [];
+            result.refItems.forEach((item, rIdx) => {
+                if (focusRefDiffOnlyChanged && item.status === 'same') return;
+                const cls = item.status === 'same'
+                    ? 'ref-diff-para ref-diff-para-same'
+                    : (item.status === 'added' ? 'ref-diff-para ref-diff-para-added' : 'ref-diff-para ref-diff-para-changed');
+
+                let headerHtml = '';
+                if (item.status === 'changed') {
+                    headerHtml = `<div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">ต่าง ${item.paraDiffCount} จุด</span>
+                        <button type="button" data-ref-apply-idx="${rIdx}" title="แทนที่ย่อหน้านี้ในช่องหลัก (Undo ได้)"
+                            class="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold transition">← แทนที่ย่อหน้านี้</button>
+                    </div>`;
+                } else if (item.status === 'added') {
+                    headerHtml = `<div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-300">ย่อหน้าใหม่</span>
+                        <button type="button" data-ref-copy-idx="${rIdx}" title="คัดลอกย่อหน้านี้"
+                            class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft text-[10px] font-semibold transition">คัดลอก</button>
+                    </div>`;
+                }
+
+                const bodyHtml = item.segments.map((seg) => {
+                    if (seg.added && seg.text.trim()) {
+                        const dIdx = globalDiffIdx++;
+                        return `<span class="ref-diff-add" draggable="true" data-diff-idx="${dIdx}" data-ref-para-idx="${rIdx}" title="ลากไปวางในช่องหลักได้เลย">${escapeHtml(seg.text)}</span>`;
+                    }
+                    return escapeHtml(seg.text);
+                }).join('');
+
+                htmlParts.push(`<div class="${cls}" data-ref-para-idx="${rIdx}">${headerHtml}<div class="whitespace-pre-wrap break-words">${bodyHtml}</div></div>`);
+            });
+
+            focusRefDiffView.innerHTML = htmlParts.length
+                ? htmlParts.join('')
+                : '<div class="text-xs text-sub text-center py-8">ไม่พบจุดที่ต่างกัน ✓</div>';
+
+            if (preserveScroll) focusRefDiffView.scrollTop = prevScroll;
+        }
+
+        function jumpToFocusRefDiff(step) {
+            if (!focusRefDiffView) return;
+            const spans = Array.from(focusRefDiffView.querySelectorAll('.ref-diff-add'));
+            if (!spans.length) {
+                showToast('ไม่พบจุดต่างให้ข้าม');
+                return;
+            }
+            const nextIdx = focusRefDiffState.activeDiffIdx < 0
+                ? (step >= 0 ? 0 : spans.length - 1)
+                : (focusRefDiffState.activeDiffIdx + step + spans.length) % spans.length;
+            focusRefDiffState.activeDiffIdx = nextIdx;
+
+            focusRefDiffView.querySelectorAll('.ref-diff-add-active').forEach(el => el.classList.remove('ref-diff-add-active'));
+            focusRefDiffView.querySelectorAll('.ref-diff-para-focused').forEach(el => el.classList.remove('ref-diff-para-focused'));
+
+            const targetSpan = spans[nextIdx];
+            targetSpan.classList.add('ref-diff-add-active');
+            targetSpan.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            const paraEl = targetSpan.closest('.ref-diff-para');
+            if (paraEl) paraEl.classList.add('ref-diff-para-focused');
+
+            const rIdx = Number(targetSpan.getAttribute('data-ref-para-idx'));
+            const item = focusRefDiffState.refItems[rIdx];
+            if (item && item.mainIdx >= 0 && focusRefDiffState.mainParas[item.mainIdx]) {
+                scrollMainEditorToPara(focusRefDiffState.mainParas[item.mainIdx]);
+            }
+        }
+
+        function setFocusRefDiffMode(enable) {
+            focusRefDiffMode = !!enable;
+            if (btnFocusRefDiff) btnFocusRefDiff.classList.toggle('ref-diff-btn-active', focusRefDiffMode);
+            if (focusRefDiffToolbar) focusRefDiffToolbar.classList.toggle('hidden', !focusRefDiffMode);
+            if (focusRefDiffView) focusRefDiffView.classList.toggle('hidden', !focusRefDiffMode);
+            if (focusRefTextarea) focusRefTextarea.classList.toggle('hidden', focusRefDiffMode);
+            if (focusRefDiffMode) {
+                renderFocusRefDiff({ preserveScroll: false });
+                if (focusRefTextarea && !focusRefTextarea.value.trim()) {
+                    showToast('กรุณาวางข้อความในช่องเทียบก่อน');
+                }
+            }
+        }
+
+        if (btnFocusRefDiff) {
+            btnFocusRefDiff.addEventListener('click', () => setFocusRefDiffMode(!focusRefDiffMode));
+        }
+        if (btnFocusRefDiffPrev) {
+            btnFocusRefDiffPrev.addEventListener('click', () => jumpToFocusRefDiff(-1));
+        }
+        if (btnFocusRefDiffNext) {
+            btnFocusRefDiffNext.addEventListener('click', () => jumpToFocusRefDiff(1));
+        }
+        if (btnFocusRefDiffFilter) {
+            btnFocusRefDiffFilter.addEventListener('click', () => {
+                focusRefDiffOnlyChanged = !focusRefDiffOnlyChanged;
+                btnFocusRefDiffFilter.classList.toggle('ref-diff-btn-active', focusRefDiffOnlyChanged);
+                renderFocusRefDiff({ preserveScroll: false });
+            });
+        }
+        if (btnFocusRefDiffRefresh) {
+            btnFocusRefDiffRefresh.addEventListener('click', () => {
+                renderFocusRefDiff({ preserveScroll: true });
+                showToast('สแกนเทียบใหม่แล้ว');
+            });
+        }
+
+        if (focusRefDiffView) {
+            focusRefDiffView.addEventListener('click', async (e) => {
+                const applyBtn = e.target.closest('[data-ref-apply-idx]');
+                if (applyBtn) {
+                    e.stopPropagation();
+                    const rIdx = Number(applyBtn.getAttribute('data-ref-apply-idx'));
+                    const item = focusRefDiffState.refItems[rIdx];
+                    if (!item || item.mainIdx < 0) return;
+                    const mp = focusRefDiffState.mainParas[item.mainIdx];
+                    if (!mp || !el.novelEditor) return;
+                    const prevRaw = el.novelEditor.value || '';
+                    pushUndoSnapshot(prevRaw);
+                    const nextRaw = prevRaw.slice(0, mp.startOffset) + item.refPara.raw + prevRaw.slice(mp.endOffset);
+                    el.novelEditor.value = nextRaw;
+                    lastSnapshot = nextRaw;
+                    syncEditorToState(false);
+                    renderFocusRefDiff({ preserveScroll: true });
+                    showToast('แทนที่ย่อหน้าในช่องหลักแล้ว (Undo ได้)');
+                    return;
+                }
+
+                const copyBtn = e.target.closest('[data-ref-copy-idx]');
+                if (copyBtn) {
+                    e.stopPropagation();
+                    const rIdx = Number(copyBtn.getAttribute('data-ref-copy-idx'));
+                    const item = focusRefDiffState.refItems[rIdx];
+                    if (!item) return;
+                    try {
+                        await navigator.clipboard.writeText(item.refPara.raw);
+                        showToast('คัดลอกย่อหน้าใหม่แล้ว');
+                    } catch (_) {
+                        showToast('ไม่สามารถคัดลอกอัตโนมัติได้');
+                    }
+                    return;
+                }
+
+                const sel = window.getSelection();
+                if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+                const paraEl = e.target.closest('.ref-diff-para');
+                if (!paraEl) return;
+                focusRefDiffView.querySelectorAll('.ref-diff-para-focused').forEach(node => node.classList.remove('ref-diff-para-focused'));
+                paraEl.classList.add('ref-diff-para-focused');
+
+                const rIdx = Number(paraEl.getAttribute('data-ref-para-idx'));
+                const item = focusRefDiffState.refItems[rIdx];
+                if (item && item.mainIdx >= 0 && focusRefDiffState.mainParas[item.mainIdx]) {
+                    scrollMainEditorToPara(focusRefDiffState.mainParas[item.mainIdx]);
+                }
+            });
+
+            focusRefDiffView.addEventListener('dragstart', (e) => {
+                if (!e.dataTransfer) return;
+                let dragText = '';
+                const sel = window.getSelection();
+                if (sel && !sel.isCollapsed && focusRefDiffView.contains(sel.anchorNode)) {
+                    dragText = sel.toString();
+                }
+                if (!dragText) {
+                    const span = e.target.closest('.ref-diff-add');
+                    if (span) dragText = span.textContent || '';
+                }
+                if (!dragText) {
+                    e.preventDefault();
+                    return;
+                }
+                e.dataTransfer.setData('text/plain', dragText);
+                e.dataTransfer.setData('application/x-peachz-ref-drag', '1');
+                e.dataTransfer.effectAllowed = 'copy';
+            });
+        }
+
+        const richDropTarget = document.getElementById('novelRichEditor');
+        if (richDropTarget) {
+            richDropTarget.addEventListener('dragover', (e) => {
+                if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('application/x-peachz-ref-drag')) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    richDropTarget.classList.add('ref-drop-target');
+                }
+            });
+            richDropTarget.addEventListener('dragleave', () => {
+                richDropTarget.classList.remove('ref-drop-target');
+            });
+            richDropTarget.addEventListener('drop', (e) => {
+                if (!e.dataTransfer || e.dataTransfer.getData('application/x-peachz-ref-drag') !== '1') return;
+                e.preventDefault();
+                e.stopPropagation();
+                richDropTarget.classList.remove('ref-drop-target');
+
+                const text = e.dataTransfer.getData('text/plain');
+                if (!text || !el.novelEditor) return;
+
+                let dropRange = null;
+                if (document.caretRangeFromPoint) {
+                    dropRange = document.caretRangeFromPoint(e.clientX, e.clientY);
+                } else if (document.caretPositionFromPoint) {
+                    const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+                    if (pos) {
+                        dropRange = document.createRange();
+                        dropRange.setStart(pos.offsetNode, pos.offset);
+                        dropRange.collapse(true);
+                    }
+                }
+                if (!dropRange || !richDropTarget.contains(dropRange.startContainer)) {
+                    dropRange = document.createRange();
+                    dropRange.selectNodeContents(richDropTarget);
+                    dropRange.collapse(false);
+                }
+
+                pushUndoSnapshot(el.novelEditor.value || '');
+
+                const frag = document.createDocumentFragment();
+                const lines = text.replace(/\r\n|\r/g, '\n').split('\n');
+                for (let i = 0; i < lines.length; i++) {
+                    if (i > 0) frag.appendChild(document.createElement('br'));
+                    if (lines[i]) frag.appendChild(document.createTextNode(lines[i]));
+                }
+                const lastNode = frag.lastChild;
+                dropRange.deleteContents();
+                dropRange.insertNode(frag);
+
+                const sel = window.getSelection();
+                if (sel && lastNode) {
+                    const afterRange = document.createRange();
+                    afterRange.setStartAfter(lastNode);
+                    afterRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(afterRange);
+                }
+
+                if (typeof window.__syncRichToTextarea === 'function') {
+                    window.__syncRichToTextarea(false);
+                }
+                lastSnapshot = el.novelEditor.value;
+                showToast('วางข้อความจากช่องเทียบแล้ว (Undo ได้)');
+                if (focusRefDiffMode) {
+                    renderFocusRefDiff({ preserveScroll: true });
+                }
             });
         }
 
