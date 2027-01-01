@@ -2276,6 +2276,7 @@ document.addEventListener('DOMContentLoaded', function () {
         topChapterTitleInput: document.getElementById('topChapterTitleInput'),
         editorChapterTitleInput: document.getElementById('editorChapterTitleInput'),
         novelEditor: document.getElementById('novelEditor'),
+        novelRichEditor: document.getElementById('novelRichEditor'),
         editorHighlightWrap: document.getElementById('editorHighlightWrap'),
         editorHighlightBackdrop: document.getElementById('editorHighlightBackdrop'),
         radarHighlightBar: document.getElementById('radarHighlightBar'),
@@ -5026,8 +5027,9 @@ ${wrappedText}`
     function recountWordSnipeMarksFromDom() {
         const counts = {};
         let total = 0;
-        if (el.novelRichEditor) {
-            el.novelRichEditor.querySelectorAll('mark.ws-mark').forEach((m) => {
+        const richEl = el.novelRichEditor || document.getElementById('novelRichEditor');
+        if (richEl) {
+            richEl.querySelectorAll('mark.ws-mark').forEach((m) => {
                 const w = m.getAttribute('data-ws-word') || '';
                 if (!w) return;
                 const key = w.toLowerCase();
@@ -5062,7 +5064,7 @@ ${wrappedText}`
     }
 
     function refreshWordSnipeHighlights({ preserveCaret = false } = {}) {
-        const richEl = el.novelRichEditor;
+        const richEl = el.novelRichEditor || document.getElementById('novelRichEditor');
         if (!richEl) return;
         const scrollContainer = richEl.closest('.overflow-y-auto') || document.documentElement;
         const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : window.scrollY;
