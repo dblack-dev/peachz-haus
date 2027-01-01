@@ -597,6 +597,25 @@
             outline-offset: 4px;
             border-radius: 12px;
         }
+        .ref-drop-caret {
+            position: fixed;
+            width: 2.5px;
+            background-color: #10b981;
+            border-radius: 2px;
+            pointer-events: none;
+            z-index: 70;
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
+        }
+        .ref-drop-caret::before {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: -3px;
+            width: 8px;
+            height: 8px;
+            border-radius: 9999px;
+            background-color: #10b981;
+        }
         @keyframes refSyncFlash {
             0% { opacity: 0.95; }
             100% { opacity: 0; }
@@ -1510,6 +1529,8 @@
                                 class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-bold transition">›</button>
                             <button id="btnFocusRefDiffFilter" type="button" title="แสดงเฉพาะย่อหน้าที่มีจุดต่าง"
                                 class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-semibold transition">เฉพาะที่ต่าง</button>
+                            <button id="btnFocusRefDiffHideChecked" type="button" title="ซ่อนย่อหน้าที่ติ๊กเช็คแล้ว"
+                                class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-semibold transition">ซ่อนที่เช็ค</button>
                             <button id="btnFocusRefDiffRefresh" type="button" title="สแกนเทียบใหม่"
                                 class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft font-semibold transition">↻</button>
                         </div>
@@ -7671,11 +7692,14 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         const btnFocusRefDiffPrev = document.getElementById('btnFocusRefDiffPrev');
         const btnFocusRefDiffNext = document.getElementById('btnFocusRefDiffNext');
         const btnFocusRefDiffFilter = document.getElementById('btnFocusRefDiffFilter');
+        const btnFocusRefDiffHideChecked = document.getElementById('btnFocusRefDiffHideChecked');
         const btnFocusRefDiffRefresh = document.getElementById('btnFocusRefDiffRefresh');
         const focusRefDiffView = document.getElementById('focusRefDiffView');
 
         let focusRefDiffMode = false;
         let focusRefDiffOnlyChanged = false;
+        let focusRefDiffHideChecked = false;
+        let focusRefDiffAutoTimer = null;
         let focusRefDiffState = { mainParas: [], refItems: [], diffCount: 0, activeDiffIdx: -1 };
         const FOCUS_REF_DIFF_CHECKED_KEY = 'peachz_focus_ref_diff_checked_v1';
         let focusRefDiffCheckedSet = new Set();
@@ -8006,6 +8030,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 if (focusRefDiffOnlyChanged && item.status === 'same') return;
                 const checkKey = getRefParaCheckKey(item.refPara, rIdx);
                 const isChecked = focusRefDiffCheckedSet.has(checkKey);
+                if (focusRefDiffHideChecked && isChecked) return;
                 const cls = (item.status === 'same'
                     ? 'ref-diff-para ref-diff-para-same'
                     : (item.status === 'added' ? 'ref-diff-para ref-diff-para-added' : 'ref-diff-para ref-diff-para-changed'))
@@ -8023,8 +8048,8 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                             ${checkHtml}
                             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">ต่าง ${item.paraDiffCount} จุด</span>
                         </div>
-                        <button type="button" data-ref-apply-idx="${rIdx}" title="แทนที่ย่อหน้านี้ในช่องหลัก (Undo ได้)"
-                            class="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold transition">← แทนที่ย่อหน้านี้</button>
+                        <button type="button" data-ref-apply-idx="${rIdx}" title="แทรกย่อหน้านี้ลงใต้ย่อหน้าเดิมในช่องหลัก (เก็บย่อหน้าเก่าไว้ให้ลบเอง · Undo ได้)"
+                            class="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold transition">← แทรกใต้ย่อหน้านี้</button>
                     </div>`;
                 } else if (item.status === 'added') {
                     headerHtml = `<div class="flex items-center justify-between gap-2 mb-1">
@@ -8032,8 +8057,12 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                             ${checkHtml}
                             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-300">ย่อหน้าใหม่</span>
                         </div>
-                        <button type="button" data-ref-copy-idx="${rIdx}" title="คัดลอกย่อหน้านี้"
-                            class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft text-[10px] font-semibold transition">คัดลอก</button>
+                        <div class="flex items-center gap-1">
+                            <button type="button" data-ref-insert-new-idx="${rIdx}" title="แทรกย่อหน้าใหม่นี้เข้าช่องหลักต่อจากย่อหน้าก่อนหน้าที่ตรงกัน (Undo ได้)"
+                                class="px-2 py-0.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-[10px] font-semibold transition">← แทรกต่อจุดนี้</button>
+                            <button type="button" data-ref-copy-idx="${rIdx}" title="คัดลอกย่อหน้านี้"
+                                class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft text-[10px] font-semibold transition">คัดลอก</button>
+                        </div>
                     </div>`;
                 } else {
                     headerHtml = `<div class="flex items-center justify-between gap-2 mb-1">${checkHtml}</div>`;
@@ -8042,7 +8071,7 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 const bodyHtml = item.segments.map((seg) => {
                     if (seg.added && seg.text.trim()) {
                         const dIdx = globalDiffIdx++;
-                        return `<span class="ref-diff-add" draggable="true" data-diff-idx="${dIdx}" data-ref-para-idx="${rIdx}" title="ลากไปวางในช่องหลักได้เลย">${escapeHtml(seg.text)}</span>`;
+                        return `<span class="ref-diff-add" draggable="true" data-diff-idx="${dIdx}" data-ref-para-idx="${rIdx}" title="ลากไปวางในช่องหลัก หรือดับเบิลคลิกเพื่อคัดลอก">${escapeHtml(seg.text)}</span>`;
                     }
                     return escapeHtml(seg.text);
                 }).join('');
@@ -8116,6 +8145,23 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 renderFocusRefDiff({ preserveScroll: false });
             });
         }
+        if (btnFocusRefDiffHideChecked) {
+            btnFocusRefDiffHideChecked.addEventListener('click', () => {
+                focusRefDiffHideChecked = !focusRefDiffHideChecked;
+                btnFocusRefDiffHideChecked.classList.toggle('ref-diff-btn-active', focusRefDiffHideChecked);
+                renderFocusRefDiff({ preserveScroll: false });
+            });
+        }
+        function scheduleFocusRefDiffAutoRefresh(delayMs = 1000) {
+            if (!focusRefDiffMode) return;
+            clearTimeout(focusRefDiffAutoTimer);
+            focusRefDiffAutoTimer = setTimeout(() => {
+                if (focusRefDiffMode) {
+                    renderFocusRefDiff({ preserveScroll: true });
+                }
+            }, delayMs);
+        }
+        window.__scheduleFocusRefDiffRefresh = () => scheduleFocusRefDiffAutoRefresh(450);
         if (btnFocusRefDiffRefresh) {
             btnFocusRefDiffRefresh.addEventListener('click', () => {
                 renderFocusRefDiff({ preserveScroll: true });
@@ -8136,7 +8182,12 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 }
                 saveFocusRefDiffChecked();
                 const paraEl = cb.closest('.ref-diff-para');
-                if (paraEl) paraEl.classList.toggle('ref-diff-para-checked', cb.checked);
+                if (paraEl) {
+                    paraEl.classList.toggle('ref-diff-para-checked', cb.checked);
+                    if (focusRefDiffHideChecked && cb.checked) {
+                        paraEl.classList.add('hidden');
+                    }
+                }
                 const labelSpan = cb.closest('.ref-diff-check-label')?.querySelector('span');
                 if (labelSpan) labelSpan.textContent = cb.checked ? 'เช็คแล้ว' : 'เช็ค';
                 updateFocusRefDiffSummaryText();
@@ -8155,14 +8206,63 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     if (!mp || !el.novelEditor) return;
                     const prevRaw = el.novelEditor.value || '';
                     pushUndoSnapshot(prevRaw);
-                    const nextRaw = prevRaw.slice(0, mp.startOffset) + item.refPara.raw + prevRaw.slice(mp.endOffset);
+                    const nextRaw = prevRaw.slice(0, mp.endOffset) + '\n\n' + item.refPara.raw + prevRaw.slice(mp.endOffset);
                     el.novelEditor.value = nextRaw;
                     lastSnapshot = nextRaw;
                     syncEditorToState(false);
                     focusRefDiffCheckedSet.add(getRefParaCheckKey(item.refPara, rIdx));
                     saveFocusRefDiffChecked();
                     renderFocusRefDiff({ preserveScroll: true });
-                    showToast('แทนที่ย่อหน้าในช่องหลักแล้ว (Undo ได้)');
+                    showToast('แทรกย่อหน้าลงใต้ย่อหน้าเดิมแล้ว (Undo ได้)');
+                    return;
+                }
+
+                const insertNewBtn = e.target.closest('[data-ref-insert-new-idx]');
+                if (insertNewBtn) {
+                    e.stopPropagation();
+                    const rIdx = Number(insertNewBtn.getAttribute('data-ref-insert-new-idx'));
+                    const item = focusRefDiffState.refItems[rIdx];
+                    if (!item || !el.novelEditor) return;
+                    const prevRaw = el.novelEditor.value || '';
+                    pushUndoSnapshot(prevRaw);
+
+                    let insertPos = -1;
+                    let mode = 'append';
+                    for (let i = rIdx - 1; i >= 0; i--) {
+                        const prevItem = focusRefDiffState.refItems[i];
+                        if (prevItem && prevItem.mainIdx >= 0 && focusRefDiffState.mainParas[prevItem.mainIdx]) {
+                            insertPos = focusRefDiffState.mainParas[prevItem.mainIdx].endOffset;
+                            mode = 'after';
+                            break;
+                        }
+                    }
+                    if (insertPos < 0) {
+                        for (let i = rIdx + 1; i < focusRefDiffState.refItems.length; i++) {
+                            const nextItem = focusRefDiffState.refItems[i];
+                            if (nextItem && nextItem.mainIdx >= 0 && focusRefDiffState.mainParas[nextItem.mainIdx]) {
+                                insertPos = focusRefDiffState.mainParas[nextItem.mainIdx].startOffset;
+                                mode = 'before';
+                                break;
+                            }
+                        }
+                    }
+
+                    let nextRaw;
+                    if (mode === 'after') {
+                        nextRaw = prevRaw.slice(0, insertPos) + '\n\n' + item.refPara.raw + prevRaw.slice(insertPos);
+                    } else if (mode === 'before') {
+                        nextRaw = prevRaw.slice(0, insertPos) + item.refPara.raw + '\n\n' + prevRaw.slice(insertPos);
+                    } else {
+                        nextRaw = prevRaw + (prevRaw.trimEnd() ? '\n\n' : '') + item.refPara.raw;
+                    }
+
+                    el.novelEditor.value = nextRaw;
+                    lastSnapshot = nextRaw;
+                    syncEditorToState(false);
+                    focusRefDiffCheckedSet.add(getRefParaCheckKey(item.refPara, rIdx));
+                    saveFocusRefDiffChecked();
+                    renderFocusRefDiff({ preserveScroll: true });
+                    showToast('แทรกย่อหน้าใหม่เข้าช่องหลักแล้ว (Undo ได้)');
                     return;
                 }
 
@@ -8196,6 +8296,29 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 }
             });
 
+            focusRefDiffView.addEventListener('dblclick', async (e) => {
+                const span = e.target.closest('.ref-diff-add');
+                if (!span) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const txt = span.textContent || '';
+                if (!txt) return;
+                try {
+                    await navigator.clipboard.writeText(txt);
+                    showToast('คัดลอกข้อความนี้แล้ว ✓');
+                } catch (_) {
+                    const tmp = document.createElement('textarea');
+                    tmp.value = txt;
+                    tmp.style.position = 'fixed';
+                    tmp.style.opacity = '0';
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    document.execCommand('copy');
+                    tmp.remove();
+                    showToast('คัดลอกข้อความนี้แล้ว ✓');
+                }
+            });
+
             focusRefDiffView.addEventListener('dragstart', (e) => {
                 if (!e.dataTransfer) return;
                 let dragText = '';
@@ -8219,15 +8342,96 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
 
         const richDropTarget = document.getElementById('novelRichEditor');
         if (richDropTarget) {
+            richDropTarget.addEventListener('input', () => {
+                scheduleFocusRefDiffAutoRefresh(1000);
+            });
+            let lastValidDropRange = null;
+
+            const getDropCaretEl = () => {
+                let caret = document.getElementById('refDropCaret');
+                if (!caret) {
+                    caret = document.createElement('div');
+                    caret.id = 'refDropCaret';
+                    caret.className = 'ref-drop-caret hidden';
+                    document.body.appendChild(caret);
+                }
+                return caret;
+            };
+
+            const hideDropCaret = () => {
+                const caret = document.getElementById('refDropCaret');
+                if (caret) caret.classList.add('hidden');
+                lastValidDropRange = null;
+            };
+
+            const getDropRangeFromPoint = (x, y) => {
+                let range = null;
+                if (document.caretRangeFromPoint) {
+                    range = document.caretRangeFromPoint(x, y);
+                } else if (document.caretPositionFromPoint) {
+                    const pos = document.caretPositionFromPoint(x, y);
+                    if (pos) {
+                        range = document.createRange();
+                        range.setStart(pos.offsetNode, pos.offset);
+                        range.collapse(true);
+                    }
+                }
+                return range;
+            };
+
+            const getCaretRectForRange = (range) => {
+                if (!range) return null;
+                const rects = range.getClientRects();
+                let rect = rects.length ? rects[0] : range.getBoundingClientRect();
+                if (rect && rect.height > 0) return { left: rect.left, top: rect.top, height: rect.height };
+
+                const node = range.startContainer;
+                const offset = range.startOffset;
+                if (node && node.nodeType === Node.TEXT_NODE && node.nodeValue.length > 0) {
+                    const probe = document.createRange();
+                    if (offset < node.nodeValue.length) {
+                        probe.setStart(node, offset);
+                        probe.setEnd(node, offset + 1);
+                        const pr = probe.getBoundingClientRect();
+                        if (pr && pr.height > 0) return { left: pr.left, top: pr.top, height: pr.height };
+                    } else if (offset > 0) {
+                        probe.setStart(node, offset - 1);
+                        probe.setEnd(node, offset);
+                        const pr = probe.getBoundingClientRect();
+                        if (pr && pr.height > 0) return { left: pr.right, top: pr.top, height: pr.height };
+                    }
+                }
+                return null;
+            };
+
             richDropTarget.addEventListener('dragover', (e) => {
                 if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('application/x-peachz-ref-drag')) {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'copy';
                     richDropTarget.classList.add('ref-drop-target');
+
+                    const range = getDropRangeFromPoint(e.clientX, e.clientY);
+                    if (range && richDropTarget.contains(range.startContainer)) {
+                        lastValidDropRange = range.cloneRange();
+                        const rect = getCaretRectForRange(range);
+                        if (rect && rect.height > 0) {
+                            const caret = getDropCaretEl();
+                            caret.style.left = Math.round(rect.left - 1) + 'px';
+                            caret.style.top = Math.round(rect.top) + 'px';
+                            caret.style.height = Math.max(18, Math.round(rect.height)) + 'px';
+                            caret.classList.remove('hidden');
+                        }
+                    }
                 }
             });
-            richDropTarget.addEventListener('dragleave', () => {
+            richDropTarget.addEventListener('dragleave', (e) => {
+                if (e.relatedTarget && richDropTarget.contains(e.relatedTarget)) return;
                 richDropTarget.classList.remove('ref-drop-target');
+                hideDropCaret();
+            });
+            window.addEventListener('dragend', () => {
+                richDropTarget.classList.remove('ref-drop-target');
+                hideDropCaret();
             });
             richDropTarget.addEventListener('drop', (e) => {
                 if (!e.dataTransfer || e.dataTransfer.getData('application/x-peachz-ref-drag') !== '1') return;
@@ -8236,19 +8440,13 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 richDropTarget.classList.remove('ref-drop-target');
 
                 const text = e.dataTransfer.getData('text/plain');
+                let dropRange = getDropRangeFromPoint(e.clientX, e.clientY);
+                if ((!dropRange || !richDropTarget.contains(dropRange.startContainer)) && lastValidDropRange) {
+                    dropRange = lastValidDropRange;
+                }
+                hideDropCaret();
                 if (!text || !el.novelEditor) return;
 
-                let dropRange = null;
-                if (document.caretRangeFromPoint) {
-                    dropRange = document.caretRangeFromPoint(e.clientX, e.clientY);
-                } else if (document.caretPositionFromPoint) {
-                    const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
-                    if (pos) {
-                        dropRange = document.createRange();
-                        dropRange.setStart(pos.offsetNode, pos.offset);
-                        dropRange.collapse(true);
-                    }
-                }
                 if (!dropRange || !richDropTarget.contains(dropRange.startContainer)) {
                     dropRange = document.createRange();
                     dropRange.selectNodeContents(richDropTarget);
@@ -8456,6 +8654,9 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 }
                 if (wordSnipeActive) {
                     refreshWordSnipeHighlights({ preserveCaret: false });
+                }
+                if (typeof window.__scheduleFocusRefDiffRefresh === 'function') {
+                    window.__scheduleFocusRefDiffRefresh();
                 }
             };
 
