@@ -552,6 +552,27 @@
             border-color: #10b981 !important;
             box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
         }
+        .ref-diff-para-checked {
+            opacity: 0.45 !important;
+            background-color: transparent !important;
+            border-color: rgba(148, 163, 184, 0.25) !important;
+        }
+        .ref-diff-check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+            color: var(--text-sub);
+        }
+        .ref-diff-check-input {
+            width: 13px;
+            height: 13px;
+            accent-color: #10b981;
+            cursor: pointer;
+        }
         .ref-diff-add {
             background-color: rgba(16, 185, 129, 0.24);
             border-bottom: 2px solid #10b981;
@@ -7549,8 +7570,13 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             applyFocusRefDarkUI(localStorage.getItem('peachz_focus_ref_dark') !== '0');
             if (focusRefTextarea) {
                 focusRefTextarea.value = localStorage.getItem('peachz_focus_ref_note') || '';
+                let focusRefNoteSyncTimer = null;
                 focusRefTextarea.addEventListener('input', () => {
                     try { localStorage.setItem('peachz_focus_ref_note', focusRefTextarea.value); } catch (_) {}
+                    clearTimeout(focusRefNoteSyncTimer);
+                    focusRefNoteSyncTimer = setTimeout(() => {
+                        scheduleAutoSave();
+                    }, 800);
                 });
             }
             applyFocusModeUI(localStorage.getItem('peachz_focus_mode') === '1');
@@ -7590,6 +7616,11 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     if (!txt) { showToast('ไม่มีข้อความในคลิปบอร์ด'); return; }
                     focusRefTextarea.value = txt;
                     try { localStorage.setItem('peachz_focus_ref_note', txt); } catch (_) {}
+                    if (typeof focusRefDiffCheckedSet !== 'undefined') {
+                        focusRefDiffCheckedSet.clear();
+                        try { localStorage.removeItem(FOCUS_REF_DIFF_CHECKED_KEY); } catch (_) {}
+                    }
+                    scheduleAutoSave();
                     if (typeof focusRefDiffMode !== 'undefined' && focusRefDiffMode && typeof renderFocusRefDiff === 'function') {
                         renderFocusRefDiff({ preserveScroll: false });
                     }
@@ -7619,6 +7650,11 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 if (!focusRefTextarea.value) return;
                 focusRefTextarea.value = '';
                 try { localStorage.removeItem('peachz_focus_ref_note'); } catch (_) {}
+                if (typeof focusRefDiffCheckedSet !== 'undefined') {
+                    focusRefDiffCheckedSet.clear();
+                    try { localStorage.removeItem(FOCUS_REF_DIFF_CHECKED_KEY); } catch (_) {}
+                }
+                scheduleAutoSave();
                 if (typeof setFocusRefDiffMode === 'function' && focusRefDiffMode) {
                     setFocusRefDiffMode(false);
                 }
@@ -7641,6 +7677,56 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         let focusRefDiffMode = false;
         let focusRefDiffOnlyChanged = false;
         let focusRefDiffState = { mainParas: [], refItems: [], diffCount: 0, activeDiffIdx: -1 };
+        const FOCUS_REF_DIFF_CHECKED_KEY = 'peachz_focus_ref_diff_checked_v1';
+        let focusRefDiffCheckedSet = new Set();
+        try {
+            const rawChecked = localStorage.getItem(FOCUS_REF_DIFF_CHECKED_KEY);
+            if (rawChecked) {
+                const parsedChecked = JSON.parse(rawChecked);
+                if (Array.isArray(parsedChecked)) {
+                    focusRefDiffCheckedSet = new Set(parsedChecked.map(String));
+                }
+            }
+        } catch (_) {}
+
+        function saveFocusRefDiffChecked(skipCloudPush = false) {
+            try {
+                localStorage.setItem(FOCUS_REF_DIFF_CHECKED_KEY, JSON.stringify(Array.from(focusRefDiffCheckedSet)));
+            } catch (_) {}
+            if (!skipCloudPush) scheduleAutoSave();
+        }
+
+        window.__applyFocusRefCloudSync = ({ note, checked }) => {
+            if (typeof note === 'string' && focusRefTextarea) {
+                focusRefTextarea.value = note;
+                try { localStorage.setItem('peachz_focus_ref_note', note); } catch (_) {}
+            }
+            if (Array.isArray(checked)) {
+                focusRefDiffCheckedSet = new Set(checked.map(String));
+                saveFocusRefDiffChecked(true);
+            }
+            if (focusRefDiffMode && typeof renderFocusRefDiff === 'function') {
+                renderFocusRefDiff({ preserveScroll: true });
+            }
+        };
+
+        function getRefParaCheckKey(rp, rIdx) {
+            return `${rIdx}::${String(rp?.plain || '').trim().slice(0, 64)}`;
+        }
+
+        function updateFocusRefDiffSummaryText() {
+            if (!focusRefDiffSummary) return;
+            const totalParas = focusRefDiffState.refItems.length;
+            const changedParasCount = focusRefDiffState.refItems.filter(it => it.status !== 'same').length;
+            let checkedCount = 0;
+            focusRefDiffState.refItems.forEach((it, idx) => {
+                if (focusRefDiffCheckedSet.has(getRefParaCheckKey(it.refPara, idx))) checkedCount++;
+            });
+            const base = focusRefDiffState.diffCount > 0
+                ? `พบ ${focusRefDiffState.diffCount} จุดต่าง (${changedParasCount} ย่อหน้า)`
+                : 'เนื้อหาตรงกันทุกจุด ✓';
+            focusRefDiffSummary.textContent = checkedCount > 0 ? `${base} · เช็คแล้ว ${checkedCount}/${totalParas}` : base;
+        }
         const thDiffSegmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
             ? new Intl.Segmenter('th', { granularity: 'word' })
             : null;
@@ -7912,34 +7998,45 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 activeDiffIdx: -1
             };
 
-            const changedParasCount = result.refItems.filter(it => it.status !== 'same').length;
-            if (focusRefDiffSummary) {
-                focusRefDiffSummary.textContent = result.diffCount > 0
-                    ? `พบ ${result.diffCount} จุดต่าง (${changedParasCount} ย่อหน้า)`
-                    : 'เนื้อหาตรงกันทุกจุด ✓';
-            }
+            updateFocusRefDiffSummaryText();
 
             let globalDiffIdx = 0;
             const htmlParts = [];
             result.refItems.forEach((item, rIdx) => {
                 if (focusRefDiffOnlyChanged && item.status === 'same') return;
-                const cls = item.status === 'same'
+                const checkKey = getRefParaCheckKey(item.refPara, rIdx);
+                const isChecked = focusRefDiffCheckedSet.has(checkKey);
+                const cls = (item.status === 'same'
                     ? 'ref-diff-para ref-diff-para-same'
-                    : (item.status === 'added' ? 'ref-diff-para ref-diff-para-added' : 'ref-diff-para ref-diff-para-changed');
+                    : (item.status === 'added' ? 'ref-diff-para ref-diff-para-added' : 'ref-diff-para ref-diff-para-changed'))
+                    + (isChecked ? ' ref-diff-para-checked' : '');
+
+                const checkHtml = `<label class="ref-diff-check-label" title="ติ๊กเพื่อทำเครื่องหมายว่าเทียบย่อหน้านี้แล้ว">
+                    <input type="checkbox" class="ref-diff-check-input" data-ref-check-key="${escapeHtml(checkKey)}" ${isChecked ? 'checked' : ''}>
+                    <span>${isChecked ? 'เช็คแล้ว' : 'เช็ค'}</span>
+                </label>`;
 
                 let headerHtml = '';
                 if (item.status === 'changed') {
                     headerHtml = `<div class="flex items-center justify-between gap-2 mb-1">
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">ต่าง ${item.paraDiffCount} จุด</span>
+                        <div class="flex items-center gap-2">
+                            ${checkHtml}
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">ต่าง ${item.paraDiffCount} จุด</span>
+                        </div>
                         <button type="button" data-ref-apply-idx="${rIdx}" title="แทนที่ย่อหน้านี้ในช่องหลัก (Undo ได้)"
                             class="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold transition">← แทนที่ย่อหน้านี้</button>
                     </div>`;
                 } else if (item.status === 'added') {
                     headerHtml = `<div class="flex items-center justify-between gap-2 mb-1">
-                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-300">ย่อหน้าใหม่</span>
+                        <div class="flex items-center gap-2">
+                            ${checkHtml}
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-300">ย่อหน้าใหม่</span>
+                        </div>
                         <button type="button" data-ref-copy-idx="${rIdx}" title="คัดลอกย่อหน้านี้"
                             class="px-2 py-0.5 rounded-lg bg-surface-variant hover:bg-accent-soft text-[10px] font-semibold transition">คัดลอก</button>
                     </div>`;
+                } else {
+                    headerHtml = `<div class="flex items-center justify-between gap-2 mb-1">${checkHtml}</div>`;
                 }
 
                 const bodyHtml = item.segments.map((seg) => {
@@ -8027,7 +8124,27 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         }
 
         if (focusRefDiffView) {
+            focusRefDiffView.addEventListener('change', (e) => {
+                const cb = e.target.closest('input.ref-diff-check-input[data-ref-check-key]');
+                if (!cb) return;
+                const key = cb.getAttribute('data-ref-check-key') || '';
+                if (!key) return;
+                if (cb.checked) {
+                    focusRefDiffCheckedSet.add(key);
+                } else {
+                    focusRefDiffCheckedSet.delete(key);
+                }
+                saveFocusRefDiffChecked();
+                const paraEl = cb.closest('.ref-diff-para');
+                if (paraEl) paraEl.classList.toggle('ref-diff-para-checked', cb.checked);
+                const labelSpan = cb.closest('.ref-diff-check-label')?.querySelector('span');
+                if (labelSpan) labelSpan.textContent = cb.checked ? 'เช็คแล้ว' : 'เช็ค';
+                updateFocusRefDiffSummaryText();
+            });
+
             focusRefDiffView.addEventListener('click', async (e) => {
+                if (e.target.closest('.ref-diff-check-label')) return;
+
                 const applyBtn = e.target.closest('[data-ref-apply-idx]');
                 if (applyBtn) {
                     e.stopPropagation();
@@ -8042,6 +8159,8 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                     el.novelEditor.value = nextRaw;
                     lastSnapshot = nextRaw;
                     syncEditorToState(false);
+                    focusRefDiffCheckedSet.add(getRefParaCheckKey(item.refPara, rIdx));
+                    saveFocusRefDiffChecked();
                     renderFocusRefDiff({ preserveScroll: true });
                     showToast('แทนที่ย่อหน้าในช่องหลักแล้ว (Undo ได้)');
                     return;
@@ -8866,7 +8985,14 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                         activeApiKeyId: activeApiKeyId || '',
                         radarCustomWords: Array.isArray(radarCustomWords) ? radarCustomWords : [...DEFAULT_RADAR_CUSTOM_WORDS],
                         radarScanMode: radarScanMode === 'auto' ? 'auto' : 'custom',
-                        wordSnipeWords: Array.isArray(wordSnipeWords) ? wordSnipeWords : []
+                        wordSnipeWords: Array.isArray(wordSnipeWords) ? wordSnipeWords : [],
+                        focusRefNote: safeGetItem('peachz_focus_ref_note', ''),
+                        focusRefDiffChecked: (() => {
+                            try {
+                                const p = JSON.parse(safeGetItem('peachz_focus_ref_diff_checked_v1', '[]'));
+                                return Array.isArray(p) ? p : [];
+                            } catch (_) { return []; }
+                        })()
                     }
                 });
                 return {
@@ -8901,6 +9027,20 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                             saveWordSnipeWords(true);
                             if (wordSnipeActive) {
                                 refreshWordSnipeHighlights({ preserveCaret: false });
+                            }
+                        }
+                        if (typeof parsed.__cloudExtras.focusRefNote === 'string' || Array.isArray(parsed.__cloudExtras.focusRefDiffChecked)) {
+                            if (typeof parsed.__cloudExtras.focusRefNote === 'string') {
+                                safeSetItem('peachz_focus_ref_note', parsed.__cloudExtras.focusRefNote);
+                            }
+                            if (Array.isArray(parsed.__cloudExtras.focusRefDiffChecked)) {
+                                safeSetItem('peachz_focus_ref_diff_checked_v1', JSON.stringify(parsed.__cloudExtras.focusRefDiffChecked.map(String)));
+                            }
+                            if (typeof window.__applyFocusRefCloudSync === 'function') {
+                                window.__applyFocusRefCloudSync({
+                                    note: parsed.__cloudExtras.focusRefNote,
+                                    checked: parsed.__cloudExtras.focusRefDiffChecked
+                                });
                             }
                         }
                     }
