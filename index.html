@@ -792,6 +792,59 @@
             color: #ffffff !important;
         }
 
+        .bm-btn-active {
+            background-color: rgba(245, 158, 11, 0.20) !important;
+            color: #b45309 !important;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+        }
+        [data-theme="dark"] .bm-btn-active {
+            background-color: rgba(245, 158, 11, 0.24) !important;
+            color: #fcd34d !important;
+        }
+        #readingBookmarkMarker {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 0;
+            pointer-events: none;
+            z-index: 4;
+            transition: top 0.18s ease;
+        }
+        .bm-marker-line {
+            height: 2px;
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.92) 0%, rgba(245, 158, 11, 0.30) 65%, transparent 100%);
+            border-radius: 999px;
+        }
+        .bm-marker-pill {
+            position: absolute;
+            right: 0;
+            top: -18px;
+            font-size: 10px;
+            line-height: 1;
+            padding: 3px 7px;
+            border-radius: 999px;
+            background: rgba(245, 158, 11, 0.18);
+            color: #b45309;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            font-weight: 700;
+            backdrop-filter: blur(4px);
+        }
+        [data-theme="dark"] .bm-marker-pill {
+            background: rgba(245, 158, 11, 0.24);
+            color: #fcd34d;
+        }
+        @keyframes bmSyncFlash {
+            0% { background: rgba(245, 158, 11, 0.34); box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22); }
+            100% { background: rgba(245, 158, 11, 0); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        .bm-sync-flash-overlay {
+            position: fixed;
+            pointer-events: none;
+            z-index: 45;
+            border-radius: 8px;
+            animation: bmSyncFlash 0.95s ease-out forwards;
+        }
+
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -1327,6 +1380,10 @@
                             class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <span>🎯 Word Snipe</span>
                         </button>
+                        <button id="btnStripBookmark" type="button" onmousedown="event.preventDefault()" title="ปักจุดที่อ่านทวนถึงตรงเคอร์เซอร์ (Alt+B) — กดซ้ำเพื่อย้ายจุด"
+                            class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
+                            <span>🔖 Bookmark</span>
+                        </button>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1">
@@ -1466,8 +1523,24 @@
                             <button id="btnRadarHlClear" type="button" class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 font-semibold transition">✕ ปิดไฮไลต์</button>
                         </div>
                     </div>
+                    <div id="readingBookmarkBar" class="hidden mb-2.5 px-3 py-2 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <span id="readingBookmarkBadge" class="font-bold shrink-0">🔖 คั่นไว้ที่:</span>
+                            <span id="readingBookmarkSnippet" class="text-main/90 truncate"></span>
+                            <span id="readingBookmarkTime" class="text-[11px] text-sub shrink-0"></span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button id="btnBookmarkJump" type="button" class="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40 hover:bg-amber-500/30 font-semibold transition">ไปจุดที่คั่น</button>
+                            <button id="btnBookmarkPinHere" type="button" onmousedown="event.preventDefault()" class="px-2.5 py-1 rounded-xl bg-surface border border-theme text-main hover:bg-accent-soft font-semibold transition">ย้ายมาจุดนี้</button>
+                            <button id="btnBookmarkClear" type="button" class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 font-semibold transition">✕ ล้าง</button>
+                        </div>
+                    </div>
                     <div id="editorHighlightWrap" class="flex-1 flex flex-col min-h-[45vh]">
                         <div id="editorHighlightBackdrop" aria-hidden="true" class="font-sarabun"></div>
+                        <div id="readingBookmarkMarker" class="hidden" aria-hidden="true">
+                            <div class="bm-marker-line"></div>
+                            <span class="bm-marker-pill">🔖 อ่านถึงตรงนี้</span>
+                        </div>
                         <div id="novelRichEditor"
                             contenteditable="true"
                             spellcheck="false"
@@ -2435,6 +2508,15 @@ document.addEventListener('DOMContentLoaded', function () {
         btnStripRemoveSingleAsterisk: document.getElementById('btnStripRemoveSingleAsterisk'),
         btnStripRadar: document.getElementById('btnStripRadar'),
         btnStripWordSnipe: document.getElementById('btnStripWordSnipe'),
+        btnStripBookmark: document.getElementById('btnStripBookmark'),
+        readingBookmarkBar: document.getElementById('readingBookmarkBar'),
+        readingBookmarkBadge: document.getElementById('readingBookmarkBadge'),
+        readingBookmarkSnippet: document.getElementById('readingBookmarkSnippet'),
+        readingBookmarkTime: document.getElementById('readingBookmarkTime'),
+        btnBookmarkJump: document.getElementById('btnBookmarkJump'),
+        btnBookmarkPinHere: document.getElementById('btnBookmarkPinHere'),
+        btnBookmarkClear: document.getElementById('btnBookmarkClear'),
+        readingBookmarkMarker: document.getElementById('readingBookmarkMarker'),
         wordSnipeBar: document.getElementById('wordSnipeBar'),
         wordSnipeBody: document.getElementById('wordSnipeBody'),
         wordSnipeTotalBadge: document.getElementById('wordSnipeTotalBadge'),
@@ -4153,6 +4235,9 @@ ${wrappedText}`
         el.fontSizeBadge.textContent = String(fs);
         el.lineHeightBadge.textContent = lh + 'x';
         if (typeof syncRadarBackdropMetrics === 'function') syncRadarBackdropMetrics();
+        if (typeof updateReadingBookmarkMarker === 'function') {
+            requestAnimationFrame(() => updateReadingBookmarkMarker());
+        }
     }
 
     function loadActiveChapterIntoEditor() {
@@ -4164,6 +4249,9 @@ ${wrappedText}`
         el.novelEditor.value = ch.content;
         resetHistory(ch.content);
         updateStatsUI();
+        if (typeof updateReadingBookmarkUI === 'function') {
+            requestAnimationFrame(() => updateReadingBookmarkUI());
+        }
     }
 
     function syncEditorToState(recordUndo) {
@@ -4190,6 +4278,7 @@ ${wrappedText}`
         }
         ch.content = newVal;
         if (typeof refreshActiveRadarHighlight === 'function') refreshActiveRadarHighlight();
+        if (typeof scheduleBookmarkMarkerRefresh === 'function') scheduleBookmarkMarkerRefresh();
         scheduleAutoSave();
 
         clearTimeout(statsTimer);
@@ -5395,6 +5484,311 @@ ${wrappedText}`
         safeSetItem(RADAR_CUSTOM_WORDS_KEY, JSON.stringify(radarCustomWords));
         safeSetItem(RADAR_MODE_KEY, radarScanMode);
         if (!skipCloudPush) scheduleAutoSave();
+    }
+
+    // =========================================================================
+    // 10.6 READING / PROOFREADING BOOKMARK (PER-CHAPTER + CLOUD SYNC)
+    // =========================================================================
+    let bookmarkMarkerRefreshTimer = null;
+    let lastCursorTrackTimer = null;
+
+    function getBookmarkSnippetAt(plainText, offset) {
+        const text = String(plainText || '');
+        if (!text) return '';
+        const safePos = Math.max(0, Math.min(Number(offset) || 0, text.length));
+        let slice = text.slice(safePos, safePos + 64).replace(/\s+/g, ' ').trim();
+        if (slice.length < 10) {
+            const backStart = Math.max(0, safePos - 44);
+            slice = text.slice(backStart, safePos + 20).replace(/\s+/g, ' ').trim();
+        }
+        return slice.slice(0, 42);
+    }
+
+    function resolveBookmarkOffset(plainText, mark) {
+        const text = String(plainText || '');
+        if (!mark) return 0;
+        const rawOffset = Math.max(0, Math.min(Number(mark.offset) || 0, text.length));
+        const snippet = String(mark.snippet || '').trim();
+        if (snippet.length >= 6) {
+            let bestIdx = -1;
+            let bestDist = Infinity;
+            let searchFrom = 0;
+            while (searchFrom <= text.length) {
+                const idx = text.indexOf(snippet, searchFrom);
+                if (idx === -1) break;
+                const dist = Math.abs(idx - rawOffset);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestIdx = idx;
+                }
+                searchFrom = idx + 1;
+            }
+            if (bestIdx !== -1) return bestIdx;
+        }
+        return rawOffset;
+    }
+
+    function getDomRangeAtPlainOffset(rootEl, offset, spanLen = 1) {
+        if (!rootEl) return null;
+        const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+        let acc = 0;
+        let startNode = null;
+        let startOffset = 0;
+        let endNode = null;
+        let endOffset = 0;
+        let lastNode = null;
+        const targetStart = Math.max(0, Number(offset) || 0);
+        const targetEnd = targetStart + Math.max(1, Number(spanLen) || 1);
+        let node;
+        while ((node = walker.nextNode())) {
+            lastNode = node;
+            const len = node.nodeValue.length;
+            if (!startNode && acc + len >= targetStart) {
+                startNode = node;
+                startOffset = Math.max(0, targetStart - acc);
+            }
+            if (startNode && acc + len >= targetEnd) {
+                endNode = node;
+                endOffset = Math.max(0, targetEnd - acc);
+                break;
+            }
+            acc += len;
+        }
+        if (!startNode) {
+            if (!lastNode) return null;
+            startNode = lastNode;
+            startOffset = lastNode.nodeValue.length;
+        }
+        if (!endNode) {
+            endNode = lastNode || startNode;
+            endOffset = endNode.nodeValue.length;
+        }
+        try {
+            const range = document.createRange();
+            range.setStart(startNode, Math.min(startOffset, startNode.nodeValue.length));
+            range.setEnd(endNode, Math.min(endOffset, endNode.nodeValue.length));
+            return range;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function formatBookmarkTimeLabel(ts) {
+        const n = Number(ts) || 0;
+        if (!n) return '';
+        const d = new Date(n);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function updateReadingBookmarkMarker() {
+        const marker = el.readingBookmarkMarker;
+        const wrap = el.editorHighlightWrap;
+        const richEl = document.getElementById('novelRichEditor');
+        if (!marker || !wrap || !richEl) return;
+        const ch = getActiveChapter();
+        if (!ch || !ch.readBookmark) {
+            marker.classList.add('hidden');
+            return;
+        }
+        const plainText = richEl.textContent || '';
+        if (!plainText.trim()) {
+            marker.classList.add('hidden');
+            return;
+        }
+        const resolvedOffset = resolveBookmarkOffset(plainText, ch.readBookmark);
+        const range = getDomRangeAtPlainOffset(richEl, resolvedOffset, 1);
+        if (!range) {
+            marker.classList.add('hidden');
+            return;
+        }
+        const rects = range.getClientRects();
+        const rect = rects.length ? rects[0] : range.getBoundingClientRect();
+        const wrapRect = wrap.getBoundingClientRect();
+        if (!rect || (!rect.height && !rect.width) || !wrapRect.width) {
+            marker.classList.add('hidden');
+            return;
+        }
+        const top = Math.max(0, Math.round(rect.top - wrapRect.top - 4));
+        marker.style.top = `${top}px`;
+        marker.classList.remove('hidden');
+    }
+
+    function scheduleBookmarkMarkerRefresh() {
+        clearTimeout(bookmarkMarkerRefreshTimer);
+        bookmarkMarkerRefreshTimer = setTimeout(() => {
+            updateReadingBookmarkMarker();
+        }, 250);
+    }
+
+    function updateReadingBookmarkUI() {
+        const ch = getActiveChapter();
+        const hasManual = Boolean(ch && ch.readBookmark);
+        const hasLast = Boolean(!hasManual && ch && ch.lastCursorPos && ch.lastCursorPos.offset > 30);
+
+        if (el.btnStripBookmark) {
+            el.btnStripBookmark.classList.toggle('bm-btn-active', hasManual);
+        }
+
+        const bar = el.readingBookmarkBar;
+        if (!bar) return;
+
+        if (hasManual) {
+            const bm = ch.readBookmark;
+            bar.className = 'mb-2.5 px-3 py-2 rounded-2xl bg-amber-500/12 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs';
+            if (el.readingBookmarkBadge) {
+                el.readingBookmarkBadge.className = 'font-bold text-amber-800 dark:text-amber-300 shrink-0';
+                el.readingBookmarkBadge.textContent = '🔖 คั่นไว้ที่:';
+            }
+            if (el.readingBookmarkSnippet) {
+                el.readingBookmarkSnippet.textContent = bm.snippet ? `“${bm.snippet}${bm.snippet.length >= 42 ? '…' : ''}”` : '(ตำแหน่งที่ปักไว้)';
+            }
+            if (el.readingBookmarkTime) {
+                el.readingBookmarkTime.textContent = formatBookmarkTimeLabel(bm.updatedAt);
+            }
+            if (el.btnBookmarkJump) el.btnBookmarkJump.textContent = 'ไปจุดที่คั่น';
+            if (el.btnBookmarkPinHere) el.btnBookmarkPinHere.textContent = 'ย้ายมาจุดนี้';
+            if (el.btnBookmarkClear) el.btnBookmarkClear.textContent = '✕ ล้าง';
+        } else if (hasLast) {
+            const lp = ch.lastCursorPos;
+            bar.className = 'mb-2.5 px-3 py-2 rounded-2xl bg-surface-variant/70 border border-theme flex flex-wrap items-center justify-between gap-2 text-xs';
+            if (el.readingBookmarkBadge) {
+                el.readingBookmarkBadge.className = 'font-bold text-sub shrink-0';
+                el.readingBookmarkBadge.textContent = '🕒 คลิกล่าสุด:';
+            }
+            if (el.readingBookmarkSnippet) {
+                el.readingBookmarkSnippet.textContent = lp.snippet ? `“${lp.snippet}${lp.snippet.length >= 42 ? '…' : ''}”` : '(ตำแหน่งล่าสุด)';
+            }
+            if (el.readingBookmarkTime) {
+                el.readingBookmarkTime.textContent = formatBookmarkTimeLabel(lp.updatedAt);
+            }
+            if (el.btnBookmarkJump) el.btnBookmarkJump.textContent = 'กลับไปจุดล่าสุด';
+            if (el.btnBookmarkPinHere) el.btnBookmarkPinHere.textContent = '📌 ปักเป็นจุดคั่น';
+            if (el.btnBookmarkClear) el.btnBookmarkClear.textContent = '✕';
+        } else {
+            bar.classList.add('hidden');
+        }
+
+        updateReadingBookmarkMarker();
+    }
+
+    function pinReadingBookmark(useLastCursorFallback = false) {
+        const ch = getActiveChapter();
+        const richEl = document.getElementById('novelRichEditor');
+        if (!ch || !richEl) return;
+
+        const caretOffset = getPlainCaretOffset(richEl);
+        const plainText = richEl.textContent || '';
+
+        if (caretOffset !== null) {
+            ch.readBookmark = {
+                offset: caretOffset,
+                snippet: getBookmarkSnippetAt(plainText, caretOffset),
+                updatedAt: Date.now()
+            };
+            updateReadingBookmarkUI();
+            scheduleAutoSave();
+            showToast('🔖 ปักจุดอ่านแล้ว (ซิงค์คลาวด์อัตโนมัติ)');
+            return;
+        }
+
+        if (useLastCursorFallback && ch.lastCursorPos) {
+            ch.readBookmark = {
+                offset: ch.lastCursorPos.offset,
+                snippet: ch.lastCursorPos.snippet || getBookmarkSnippetAt(plainText, ch.lastCursorPos.offset),
+                updatedAt: Date.now()
+            };
+            updateReadingBookmarkUI();
+            scheduleAutoSave();
+            showToast('🔖 ปักจุดอ่านแล้ว (ซิงค์คลาวด์อัตโนมัติ)');
+            return;
+        }
+
+        if (ch.readBookmark) {
+            jumpToReadingBookmark('manual');
+            return;
+        }
+
+        showToast('คลิกวางเคอร์เซอร์ตรงที่อ่านถึง แล้วกด 🔖 Bookmark (หรือ Alt+B)');
+    }
+
+    function jumpToReadingBookmark(source = 'auto') {
+        const ch = getActiveChapter();
+        const richEl = document.getElementById('novelRichEditor');
+        if (!ch || !richEl) return;
+
+        const mark = (source === 'last')
+            ? ch.lastCursorPos
+            : (ch.readBookmark || ch.lastCursorPos);
+        if (!mark) return;
+
+        const plainText = richEl.textContent || '';
+        const resolvedOffset = resolveBookmarkOffset(plainText, mark);
+        const range = getDomRangeAtPlainOffset(richEl, resolvedOffset, Math.min(36, Math.max(8, plainText.length - resolvedOffset)));
+        if (!range) return;
+
+        const scrollContainer = richEl.closest('.overflow-y-auto') || document.documentElement;
+        const rect = range.getBoundingClientRect();
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const desiredTop = containerRect.top + containerRect.height * 0.30;
+        const delta = rect.top - desiredTop;
+        if (Math.abs(delta) > 12) {
+            scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
+        }
+
+        setPlainCaretOffset(richEl, resolvedOffset);
+        try { richEl.focus({ preventScroll: true }); } catch (_) {}
+
+        setTimeout(() => {
+            try {
+                const r2 = range.getBoundingClientRect();
+                if (!r2.width && !r2.height) return;
+                const overlay = document.createElement('div');
+                overlay.className = 'bm-sync-flash-overlay';
+                overlay.style.left = Math.max(8, r2.left - 6) + 'px';
+                overlay.style.top = Math.max(8, r2.top - 4) + 'px';
+                overlay.style.width = Math.min(window.innerWidth - 24, Math.max(120, r2.width + 16)) + 'px';
+                overlay.style.height = Math.max(24, r2.height + 8) + 'px';
+                document.body.appendChild(overlay);
+                setTimeout(() => overlay.remove(), 980);
+            } catch (_) {}
+            updateReadingBookmarkMarker();
+        }, 180);
+    }
+
+    function clearReadingBookmark() {
+        const ch = getActiveChapter();
+        if (!ch) return;
+        if (ch.readBookmark) {
+            ch.readBookmark = null;
+            updateReadingBookmarkUI();
+            scheduleAutoSave();
+            showToast('ล้างจุดคั่นแล้ว');
+        } else if (ch.lastCursorPos) {
+            ch.lastCursorPos = null;
+            safeSetItem(STORAGE_KEY, JSON.stringify(state));
+            updateReadingBookmarkUI();
+        }
+    }
+
+    function scheduleLastCursorTrack() {
+        clearTimeout(lastCursorTrackTimer);
+        lastCursorTrackTimer = setTimeout(() => {
+            const ch = getActiveChapter();
+            const richEl = document.getElementById('novelRichEditor');
+            if (!ch || !richEl || document.activeElement !== richEl) return;
+            const offset = getPlainCaretOffset(richEl);
+            if (offset === null || offset <= 30) return;
+            const plainText = richEl.textContent || '';
+            ch.lastCursorPos = {
+                offset,
+                snippet: getBookmarkSnippetAt(plainText, offset),
+                updatedAt: Date.now()
+            };
+            safeSetItem(STORAGE_KEY, JSON.stringify(state));
+            if (!ch.readBookmark) {
+                updateReadingBookmarkUI();
+            }
+        }, 900);
     }
 
     function renderRadarCustomWordsUI() {
@@ -7515,6 +7909,9 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 if (show) loadFocusRefWidth();
             }
             if (btnToggleFocusRef) btnToggleFocusRef.classList.toggle('fmt-btn-active', show);
+            if (typeof updateReadingBookmarkMarker === 'function') {
+                requestAnimationFrame(() => updateReadingBookmarkMarker());
+            }
         };
 
         if (focusRefPanel && focusRefResizeHandle) {
@@ -7569,6 +7966,9 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
             } catch (_) {}
             applyFocusRefUI(enabled && refPref);
             applyFocusBottomCollapsedUI(enabled && bottomCollapsedPref);
+            if (typeof updateReadingBookmarkMarker === 'function') {
+                requestAnimationFrame(() => updateReadingBookmarkMarker());
+            }
         };
         if (btnToggleFocusBottomBar) {
             btnToggleFocusBottomBar.addEventListener('click', () => {
@@ -8502,6 +8902,9 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                         performRedo();
                     }
                 }
+            } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'b') {
+                e.preventDefault();
+                pinReadingBookmark();
             }
         });
 
@@ -8513,6 +8916,10 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
         if (el.btnStripRemoveSingleAsterisk) el.btnStripRemoveSingleAsterisk.addEventListener('click', runRemoveSingleAsterisks);
         if (el.btnStripRadar) el.btnStripRadar.addEventListener('click', openRadarModal);
         if (el.btnStripWordSnipe) el.btnStripWordSnipe.addEventListener('click', () => toggleWordSnipeMode());
+        if (el.btnStripBookmark) el.btnStripBookmark.addEventListener('click', () => pinReadingBookmark());
+        if (el.btnBookmarkJump) el.btnBookmarkJump.addEventListener('click', () => jumpToReadingBookmark('auto'));
+        if (el.btnBookmarkPinHere) el.btnBookmarkPinHere.addEventListener('click', () => pinReadingBookmark(true));
+        if (el.btnBookmarkClear) el.btnBookmarkClear.addEventListener('click', () => clearReadingBookmark());
         if (el.btnWordSnipeClose) el.btnWordSnipeClose.addEventListener('click', () => toggleWordSnipeMode(false));
         if (el.btnWordSnipeCollapse) el.btnWordSnipeCollapse.addEventListener('click', () => toggleWordSnipeCollapse());
         if (el.btnWordSnipeAdd) el.btnWordSnipeAdd.addEventListener('click', addWordSnipeFromInput);
@@ -8594,8 +9001,19 @@ p { margin: 0 0 0.5em 0; ${ps.indent ? 'text-indent: 1.8em;' : ''} ${ps.justify 
                 new ResizeObserver(() => syncRadarBackdropMetrics()).observe(el.novelEditor);
             }
             window.addEventListener('resize', syncRadarBackdropMetrics);
+            window.addEventListener('resize', () => {
+                if (typeof updateReadingBookmarkMarker === 'function') updateReadingBookmarkMarker();
+            });
 
             const richEl = document.getElementById('novelRichEditor');
+            if (richEl) {
+                richEl.addEventListener('mouseup', scheduleLastCursorTrack);
+                richEl.addEventListener('keyup', (e) => {
+                    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key) || !e.ctrlKey) {
+                        scheduleLastCursorTrack();
+                    }
+                });
+            }
             const btnFmtBold = document.getElementById('btnFmtBold');
             const btnFmtItalic = document.getElementById('btnFmtItalic');
             const btnFmtUnderline = document.getElementById('btnFmtUnderline');
