@@ -467,6 +467,7 @@
         }
         body.focus-mode #bottomActionBar .bottom-bar-inner,
         body.focus-mode #findReplaceBar > div,
+        body.focus-mode #wordSnipeBar > div,
         body.focus-mode .quick-strip-inner {
             max-width: min(1100px, 100%) !important;
         }
@@ -818,7 +819,7 @@
         .bm-marker-pill {
             position: absolute;
             right: 0;
-            top: -18px;
+            top: 4px;
             font-size: 10px;
             line-height: 1;
             padding: 3px 7px;
@@ -1384,6 +1385,14 @@
                             class="px-2 py-1 rounded-lg bg-surface-variant hover:bg-accent-soft hover:text-accent text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
                             <span>🔖 Bookmark</span>
                         </button>
+                        <div id="readingBookmarkBar" class="hidden inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-lg border text-[11px] max-w-full">
+                            <span id="readingBookmarkBadge" class="font-bold shrink-0">🔖</span>
+                            <span id="readingBookmarkSnippet" class="text-main/90 max-w-[140px] sm:max-w-[200px] truncate"></span>
+                            <span id="readingBookmarkTime" class="text-[10px] text-sub shrink-0"></span>
+                            <button id="btnBookmarkJump" type="button" class="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40 hover:bg-amber-500/30 font-semibold transition">ไปจุดคั่น</button>
+                            <button id="btnBookmarkPinHere" type="button" onmousedown="event.preventDefault()" class="px-1.5 py-0.5 rounded-md bg-surface border border-theme text-main hover:bg-accent-soft font-semibold transition">ย้ายจุด</button>
+                            <button id="btnBookmarkClear" type="button" class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 font-semibold transition">✕ ล้าง</button>
+                        </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1">
@@ -1442,6 +1451,31 @@
                 </div>
             </div>
 
+            <!-- PINNED WORD SNIPE BAR -->
+            <div id="wordSnipeBar" class="no-print hidden bg-surface border-b border-theme px-3 sm:px-5 py-1.5 shrink-0 z-10 text-xs shadow-sm">
+                <div class="max-w-5xl mx-auto space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                            <span class="font-bold text-main">🎯 Word Snipe</span>
+                            <span id="wordSnipeTotalBadge" class="px-2 py-0.5 rounded-full bg-accent-soft text-accent font-semibold">0 จุด</span>
+                            <span class="text-[11px] text-sub">คลิกที่คำไฮไลท์เพื่อลบ (Undo ได้)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button id="btnWordSnipeCollapse" type="button" class="px-2.5 py-1 rounded-xl bg-surface-variant border border-theme text-main hover:bg-accent-soft font-semibold transition">▲ พับแถบ</button>
+                            <button id="btnWordSnipeClose" type="button" class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 font-semibold transition">✕ ปิด</button>
+                        </div>
+                    </div>
+                    <div id="wordSnipeBody" class="pt-1.5 border-t border-theme space-y-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <input id="wordSnipeInput" type="text" placeholder="พิมพ์คำที่ต้องการสแกนลบ (คั่นหลายคำด้วย , แล้วกด Enter)..."
+                                class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-surface-variant border border-theme text-main placeholder:text-muted-custom focus:outline-none focus:border-accent text-xs">
+                            <button id="btnWordSnipeAdd" type="button" class="px-3 py-1.5 rounded-xl bg-accent text-white font-semibold hover:opacity-95 transition shrink-0">+ เพิ่มคำ</button>
+                        </div>
+                        <div id="wordSnipeChips" class="flex flex-wrap items-center gap-1.5 max-h-[96px] overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+
             <!-- SCROLLABLE WRITING CANVAS (+ Empty Library State) -->
             <div class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-3 sm:py-5">
                 <div id="emptyLibraryState" class="hidden max-w-lg mx-auto my-8 bg-surface rounded-3xl border border-theme shadow-sm p-8 text-center space-y-4">
@@ -1490,27 +1524,6 @@
                 <div id="editorWorkspaceCard" class="w-full max-w-3xl mx-auto lg:flex-1 min-w-0 bg-editor rounded-3xl border border-theme shadow-sm min-h-full flex flex-col p-4 sm:p-7">
                     <input id="editorChapterTitleInput" type="text" placeholder="ตั้งชื่อตอนนิยาย..."
                         class="w-full bg-transparent font-sarabun font-bold text-lg sm:text-2xl text-main placeholder:text-muted-custom focus:outline-none pb-2.5 mb-3 border-b border-theme">
-                    <div id="wordSnipeBar" class="hidden mb-2.5 rounded-2xl border border-theme bg-surface-variant/60 text-xs overflow-hidden">
-                        <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex flex-wrap items-center gap-2 min-w-0">
-                                <span class="font-bold text-main">🎯 Word Snipe</span>
-                                <span id="wordSnipeTotalBadge" class="px-2 py-0.5 rounded-full bg-accent-soft text-accent font-semibold">0 จุด</span>
-                                <span class="text-[11px] text-sub">คลิกที่คำไฮไลท์เพื่อลบ (Undo ได้)</span>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button id="btnWordSnipeCollapse" type="button" class="px-2.5 py-1 rounded-xl bg-surface border border-theme text-main hover:bg-accent-soft font-semibold transition">▲ พับแถบ</button>
-                                <button id="btnWordSnipeClose" type="button" class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 font-semibold transition">✕ ปิด</button>
-                            </div>
-                        </div>
-                        <div id="wordSnipeBody" class="px-3 pb-2.5 pt-1 border-t border-theme space-y-2">
-                            <div class="flex items-center gap-1.5">
-                                <input id="wordSnipeInput" type="text" placeholder="พิมพ์คำที่ต้องการสแกนลบ (คั่นหลายคำด้วย , แล้วกด Enter)..."
-                                    class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-surface border border-theme text-main placeholder:text-muted-custom focus:outline-none focus:border-accent text-xs">
-                                <button id="btnWordSnipeAdd" type="button" class="px-3 py-1.5 rounded-xl bg-accent text-white font-semibold hover:opacity-95 transition shrink-0">+ เพิ่มคำ</button>
-                            </div>
-                            <div id="wordSnipeChips" class="flex flex-wrap items-center gap-1.5"></div>
-                        </div>
-                    </div>
                     <div id="radarHighlightBar" class="hidden mb-2.5 px-3 py-2 rounded-2xl bg-amber-500/12 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="font-bold text-amber-800 dark:text-amber-300 truncate" id="radarHighlightLabel">🔍 กำลังไฮไลต์</span>
@@ -1521,18 +1534,6 @@
                             <button id="btnRadarHlNext" type="button" class="px-2.5 py-1 rounded-xl bg-surface border border-theme text-main hover:bg-accent-soft font-semibold transition">ถัดไป ›</button>
                             <button id="btnRadarHlBackToModal" type="button" class="px-2.5 py-1 rounded-xl bg-surface border border-theme text-main hover:bg-accent-soft font-semibold transition">🔍 คำอื่น</button>
                             <button id="btnRadarHlClear" type="button" class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 font-semibold transition">✕ ปิดไฮไลต์</button>
-                        </div>
-                    </div>
-                    <div id="readingBookmarkBar" class="hidden mb-2.5 px-3 py-2 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div class="flex items-center gap-2 min-w-0 flex-1">
-                            <span id="readingBookmarkBadge" class="font-bold shrink-0">🔖 คั่นไว้ที่:</span>
-                            <span id="readingBookmarkSnippet" class="text-main/90 truncate"></span>
-                            <span id="readingBookmarkTime" class="text-[11px] text-sub shrink-0"></span>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button id="btnBookmarkJump" type="button" class="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-500/40 hover:bg-amber-500/30 font-semibold transition">ไปจุดที่คั่น</button>
-                            <button id="btnBookmarkPinHere" type="button" onmousedown="event.preventDefault()" class="px-2.5 py-1 rounded-xl bg-surface border border-theme text-main hover:bg-accent-soft font-semibold transition">ย้ายมาจุดนี้</button>
-                            <button id="btnBookmarkClear" type="button" class="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25 font-semibold transition">✕ ล้าง</button>
                         </div>
                     </div>
                     <div id="editorHighlightWrap" class="flex-1 flex flex-col min-h-[45vh]">
@@ -5608,7 +5609,7 @@ ${wrappedText}`
             marker.classList.add('hidden');
             return;
         }
-        const top = Math.max(0, Math.round(rect.top - wrapRect.top - 4));
+        const top = Math.max(0, Math.round(rect.bottom - wrapRect.top + 3));
         marker.style.top = `${top}px`;
         marker.classList.remove('hidden');
     }
@@ -5634,35 +5635,35 @@ ${wrappedText}`
 
         if (hasManual) {
             const bm = ch.readBookmark;
-            bar.className = 'mb-2.5 px-3 py-2 rounded-2xl bg-amber-500/12 border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs';
+            bar.className = 'inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-lg bg-amber-500/12 border border-amber-500/35 text-[11px] max-w-full';
             if (el.readingBookmarkBadge) {
                 el.readingBookmarkBadge.className = 'font-bold text-amber-800 dark:text-amber-300 shrink-0';
-                el.readingBookmarkBadge.textContent = '🔖 คั่นไว้ที่:';
+                el.readingBookmarkBadge.textContent = '🔖';
             }
             if (el.readingBookmarkSnippet) {
-                el.readingBookmarkSnippet.textContent = bm.snippet ? `“${bm.snippet}${bm.snippet.length >= 42 ? '…' : ''}”` : '(ตำแหน่งที่ปักไว้)';
+                el.readingBookmarkSnippet.textContent = bm.snippet ? `“${bm.snippet}${bm.snippet.length >= 42 ? '…' : ''}”` : '(จุดที่ปักไว้)';
             }
             if (el.readingBookmarkTime) {
                 el.readingBookmarkTime.textContent = formatBookmarkTimeLabel(bm.updatedAt);
             }
-            if (el.btnBookmarkJump) el.btnBookmarkJump.textContent = 'ไปจุดที่คั่น';
-            if (el.btnBookmarkPinHere) el.btnBookmarkPinHere.textContent = 'ย้ายมาจุดนี้';
+            if (el.btnBookmarkJump) el.btnBookmarkJump.textContent = 'ไปจุดคั่น';
+            if (el.btnBookmarkPinHere) el.btnBookmarkPinHere.textContent = 'ย้ายจุด';
             if (el.btnBookmarkClear) el.btnBookmarkClear.textContent = '✕ ล้าง';
         } else if (hasLast) {
             const lp = ch.lastCursorPos;
-            bar.className = 'mb-2.5 px-3 py-2 rounded-2xl bg-surface-variant/70 border border-theme flex flex-wrap items-center justify-between gap-2 text-xs';
+            bar.className = 'inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded-lg bg-surface-variant border border-theme text-[11px] max-w-full';
             if (el.readingBookmarkBadge) {
                 el.readingBookmarkBadge.className = 'font-bold text-sub shrink-0';
-                el.readingBookmarkBadge.textContent = '🕒 คลิกล่าสุด:';
+                el.readingBookmarkBadge.textContent = '🕒';
             }
             if (el.readingBookmarkSnippet) {
-                el.readingBookmarkSnippet.textContent = lp.snippet ? `“${lp.snippet}${lp.snippet.length >= 42 ? '…' : ''}”` : '(ตำแหน่งล่าสุด)';
+                el.readingBookmarkSnippet.textContent = lp.snippet ? `“${lp.snippet}${lp.snippet.length >= 42 ? '…' : ''}”` : '(จุดล่าสุด)';
             }
             if (el.readingBookmarkTime) {
                 el.readingBookmarkTime.textContent = formatBookmarkTimeLabel(lp.updatedAt);
             }
-            if (el.btnBookmarkJump) el.btnBookmarkJump.textContent = 'กลับไปจุดล่าสุด';
-            if (el.btnBookmarkPinHere) el.btnBookmarkPinHere.textContent = '📌 ปักเป็นจุดคั่น';
+            if (el.btnBookmarkJump) el.btnBookmarkJump.textContent = 'ไปล่าสุด';
+            if (el.btnBookmarkPinHere) el.btnBookmarkPinHere.textContent = '📌 ปัก';
             if (el.btnBookmarkClear) el.btnBookmarkClear.textContent = '✕';
         } else {
             bar.classList.add('hidden');
